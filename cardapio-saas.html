@@ -176,7 +176,17 @@ footer.legal{margin-top:18px;text-align:center;font-size:.8rem;color:var(--muted
     <label>Telefone (WhatsApp)<input id="p-tel" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="(67) 99999-9999"></label>
     <div id="bloco-end">
       <label>Endere&#231;o<input id="p-end" maxlength="200" autocomplete="street-address" placeholder="Rua, n&#250;mero, complemento"></label>
-      <label>Bairro<select id="p-bairro"></select></label>
+      <label id="l-bairro-sel">Bairro<select id="p-bairro"></select></label>
+      <div id="bloco-km" hidden>
+        <label>Bairro<input id="p-bairro-txt" maxlength="60" autocomplete="address-level3"></label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+          <button type="button" class="sec" id="p-gps">&#128205; Usar minha localiza&#231;&#227;o</button>
+          <button type="button" class="sec" id="p-calc">Calcular pelo endere&#231;o</button>
+        </div>
+        <p id="p-end-gps" hidden style="margin:8px 0 0;font-size:.85rem;padding:8px 10px;border-radius:10px;background:var(--surface);border:1px solid var(--line)" role="status"></p>
+        <p id="p-km" style="margin:8px 0 0;font-size:.9rem" role="status">Marque onde voc&#234; est&#225; para calcular a entrega.</p>
+        <p style="margin:4px 0 0;font-size:.72rem;opacity:.7">Busca de endere&#231;o: &#169; colaboradores do <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p>
+      </div>
     </div>
     <label>Pagamento
       <select id="p-pag">
@@ -548,6 +558,7 @@ async function carregar(){
     else if (resposta.pedidos !== false) $("sub").textContent = "Para fazer pedidos, aproxime o celular da plaquinha " + art() + " " + rot() + ".";
     const dv = resposta.delivery || {};
     DELIVERY = {ativo: !!dv.ativo, pedido_minimo: Number(dv.pedido_minimo) || 0, bairros: Array.isArray(dv.bairros) ? dv.bairros : [],
+      frete: (dv.frete && dv.frete.modo === "km") ? {modo: "km", lat: dv.frete.lat, lng: dv.frete.lng, faixas: Array.isArray(dv.frete.faixas) ? dv.frete.faixas : []} : {modo: "bairro"},
       pagamentos: Array.isArray(dv.pagamentos) ? dv.pagamentos : ["pix_antecipado", "pix_entrega", "cartao", "dinheiro"]};
     if (DELIVERY.ativo) [...$("p-pag").options].forEach(o => { if (o.value && !DELIVERY.pagamentos.includes(o.value)) o.remove(); });
     if (resposta.pedidos === false){
@@ -678,7 +689,11 @@ function abrirPainel(){
     }
     const rEnt = document.querySelector('input[name="p-tipo"][value="entrega"]');
     const rRet = document.querySelector('input[name="p-tipo"][value="retirada"]');
-    if (!DELIVERY.bairros.length){ rEnt.disabled = true; rRet.checked = true; }
+    const km = freteKm();
+    $("l-bairro-sel").hidden = km; $("bloco-km").hidden = !km;
+    const entregaOk = km ? (DELIVERY.frete.lat != null && DELIVERY.frete.faixas.length > 0) : DELIVERY.bairros.length > 0;
+    if (!entregaOk){ rEnt.disabled = true; rRet.checked = true; }
+    try{ if (km && !$("p-bairro-txt").value) $("p-bairro-txt").value = localStorage.getItem("bairro") || ""; }catch(e){}
     try{
       if (!$("p-tel").value) $("p-tel").value = localStorage.getItem("tel") || "";
       if (!$("p-end").value) $("p-end").value = localStorage.getItem("end") || "";
@@ -697,8 +712,89 @@ function tipoAtual(){
   const r = document.querySelector('input[name="p-tipo"]:checked');
   return r ? r.value : "entrega";
 }
+// ---- Entrega por distancia: o celular calcula para mostrar; o servidor confere de novo ----
+const CLIENTE = {lat: null, lng: null, km: null, taxa: null, fonte: ""};
+// OpenStreetMap: se recusar (muita gente ao mesmo tempo), tenta de novo sozinho antes de desistir
+async function buscaOSM(url){
+  let erro;
+  for (let i = 0; i < 3; i++){
+    if (i) await new Promise(ok => setTimeout(ok, 1200 * i + Math.random() * 600));
+    try{
+      const r = await fetch(url);
+      if (r.ok) return await r.json();
+      erro = new Error("HTTP " + r.status);
+      if (r.status !== 429 && r.status < 500) break;
+    }catch(e){ erro = e; }
+  }
+  throw erro || new Error("falha");
+}
+function freteKm(){ return DELIVERY.frete && DELIVERY.frete.modo === "km"; }
+function distKm(aLat, aLng, bLat, bLng){
+  const R = 6371, rad = x => x * Math.PI / 180;
+  const dLat = rad(bLat - aLat), dLng = rad(bLng - aLng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(aLat)) * Math.cos(rad(bLat)) * Math.sin(dLng / 2) ** 2;
+  return Math.round(2 * R * Math.asin(Math.sqrt(h)) * 1.3 * 10) / 10;
+}
+function aplicarLocal(lat, lng, fonte){
+  const f = DELIVERY.frete;
+  CLIENTE.lat = lat; CLIENTE.lng = lng; CLIENTE.fonte = fonte || "";
+  CLIENTE.km = distKm(Number(f.lat), Number(f.lng), lat, lng);
+  const fx = f.faixas.map(x => ({ate: Number(x.ate), taxa: Number(x.taxa)})).sort((a, b) => a.ate - b.ate).find(x => CLIENTE.km <= x.ate);
+  CLIENTE.taxa = fx ? fx.taxa : null;
+  const kmTxt = String(CLIENTE.km).replace(".", ",") + " km";
+  const p = $("p-km");
+  if (CLIENTE.taxa === null){ p.style.color = "var(--erro, #c0392b)"; p.textContent = "Dist\u00e2ncia: " + kmTxt + ". Fora da \u00e1rea de entrega. Voc\u00ea pode escolher Retirada."; }
+  else { p.style.color = ""; p.textContent = "Dist\u00e2ncia: " + kmTxt + " \u00b7 Entrega: " + reais(CLIENTE.taxa); }
+  atualizarDeliv();
+}
+function limparLocal(){ CLIENTE.lat = CLIENTE.lng = CLIENTE.km = CLIENTE.taxa = null; CLIENTE.fonte = ""; }
+// Depois do GPS: descobre o endereco daquele ponto e coloca nos campos para o cliente conferir
+async function enderecoDoPonto(lat, lng){
+  const caixa = $("p-end-gps");
+  caixa.hidden = false; caixa.textContent = "Procurando o endere\u00e7o deste local\u2026";
+  try{
+    const a = await buscaOSM("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&lat=" + lat + "&lon=" + lng);
+    const ad = (a && a.address) || {};
+    const rua = ad.road || ad.pedestrian || ad.residential || ad.footway || "";
+    const num = ad.house_number || "";
+    const bai = ad.suburb || ad.neighbourhood || ad.quarter || ad.city_district || "";
+    if (!rua){ caixa.textContent = "N\u00e3o achamos o nome da rua deste local. Digite o endere\u00e7o acima."; return; }
+    const endTxt = rua + (num ? ", " + num : "");
+    if (!limpa($("p-end").value)) $("p-end").value = endTxt;
+    if (bai && !limpa($("p-bairro-txt").value)) $("p-bairro-txt").value = bai;
+    caixa.textContent = "Endere\u00e7o encontrado: " + endTxt + (bai ? " \u2013 " + bai : "") + ". Confira e corrija acima se precisar" + (num ? "" : " (coloque o n\u00famero da casa)") + ". A taxa continua pela sua localiza\u00e7\u00e3o.";
+  }catch(e){
+    caixa.textContent = "N\u00e3o conseguimos ler o endere\u00e7o deste local agora. Confira o endere\u00e7o acima.";
+  }
+}
+$("p-gps").addEventListener("click", () => {
+  const p = $("p-km"); p.style.color = "";
+  if (!navigator.geolocation){ p.textContent = "Este aparelho n\u00e3o informa a localiza\u00e7\u00e3o. Use Calcular pelo endere\u00e7o."; return; }
+  p.textContent = "Pegando a sua localiza\u00e7\u00e3o\u2026";
+  navigator.geolocation.getCurrentPosition(pos => { aplicarLocal(pos.coords.latitude, pos.coords.longitude, "gps"); enderecoDoPonto(pos.coords.latitude, pos.coords.longitude); },
+    () => { p.textContent = "N\u00e3o foi poss\u00edvel pegar a localiza\u00e7\u00e3o. Libere o acesso ou use Calcular pelo endere\u00e7o."; },
+    {enableHighAccuracy: true, timeout: 15000, maximumAge: 60000});
+});
+$("p-calc").addEventListener("click", async () => {
+  const p = $("p-km"), f = DELIVERY.frete; p.style.color = "";
+  const end = limpa($("p-end").value), bai = limpa($("p-bairro-txt").value);
+  if (end.length < 5){ p.textContent = "Digite o endere\u00e7o (rua e n\u00famero) primeiro."; return; }
+  p.textContent = "Calculando\u2026";
+  const lat = Number(f.lat), lng = Number(f.lng), d = 0.35;
+  const url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&bounded=1&viewbox=" +
+    (lng - d) + "," + (lat + d) + "," + (lng + d) + "," + (lat - d) + "&q=" + encodeURIComponent(end + (bai ? ", " + bai : ""));
+  try{
+    const a = await buscaOSM(url);
+    if (!Array.isArray(a) || !a.length){ p.textContent = "N\u00e3o achamos esse endere\u00e7o. Confira a rua e o bairro, ou use a sua localiza\u00e7\u00e3o."; return; }
+    $("p-end-gps").hidden = true;
+    aplicarLocal(Number(a[0].lat), Number(a[0].lon), "endereco");
+  }catch(e){ p.textContent = "N\u00e3o foi poss\u00edvel calcular agora. Use a sua localiza\u00e7\u00e3o."; }
+});
+$("p-end").addEventListener("input", () => { if (CLIENTE.lat !== null && freteKm() && CLIENTE.fonte === "endereco"){ limparLocal(); $("p-km").style.color = ""; $("p-km").textContent = "Endere\u00e7o mudou: calcule a entrega de novo."; atualizarDeliv(); } });
+
 function taxaAtual(){
   if (MODO !== "delivery" || tipoAtual() !== "entrega") return 0;
+  if (freteKm()) return CLIENTE.taxa || 0;
   const b = DELIVERY.bairros.find(x => x.nome === $("p-bairro").value);
   return b ? Number(b.taxa) || 0 : 0;
 }
@@ -741,13 +837,21 @@ $("p-enviar").addEventListener("click", async () => {
     if (tipo === "entrega"){
       endereco = limpa($("p-end").value);
       if (endereco.length < 5){ msg.textContent = "Digite o endere\u00e7o de entrega."; return; }
-      bairro = $("p-bairro").value;
-      if (!bairro){ msg.textContent = "Escolha o bairro."; return; }
+      if (freteKm()){
+        bairro = limpa($("p-bairro-txt").value);
+        if (CLIENTE.lat === null){ msg.textContent = "Toque em Usar minha localiza\u00e7\u00e3o ou Calcular pelo endere\u00e7o."; return; }
+        if (CLIENTE.taxa === null){ msg.textContent = "Endere\u00e7o fora da \u00e1rea de entrega."; return; }
+        try{ localStorage.setItem("bairro", bairro); }catch(e){}
+      } else {
+        bairro = $("p-bairro").value;
+        if (!bairro){ msg.textContent = "Escolha o bairro."; return; }
+      }
     }
     const pag = $("p-pag").value;
     if (!pag){ msg.textContent = "Escolha como vai pagar."; return; }
     const troco = pag === "dinheiro" ? Number(limpa($("p-troco").value).replace(",", ".")) : 0;
     corpo = {r: REST, tipo, nome, telefone: tel, endereco, bairro, pagamento: pag, observacoes: limpa($("p-obs").value), itens};
+    if (tipo === "entrega" && freteKm()){ corpo.lat = CLIENTE.lat; corpo.lng = CLIENTE.lng; }
     if (troco > 0) corpo.troco_para = troco;
     const tk = tsToken();
     if (!tk){ msg.textContent = "Aguarde a verifica\u00e7\u00e3o de seguran\u00e7a e tente de novo."; return; }

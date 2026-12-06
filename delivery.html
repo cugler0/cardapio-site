@@ -39,6 +39,10 @@ a.voltar:hover{border-color:var(--accent)}
 .dia input[type=time]{min-width:0;padding:8px 6px}
 .aviso{padding:12px 14px;border:1px solid #5a3d12;background:#2a1d10;border-radius:12px;margin-bottom:12px}
 .aviso a{color:#25d366;font-weight:600}
+.faixa{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;margin-top:8px}
+.modo{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}
+.modo label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:8px 14px;cursor:pointer}
+.local{font-size:.9rem;margin-top:8px}
 .bairro{display:grid;grid-template-columns:2fr 1fr auto;gap:8px;align-items:end;padding:10px 0;border-top:1px solid var(--line)}
 .bairro:first-of-type{border-top:0}
 .bairro .acoes{align-items:center}
@@ -147,11 +151,39 @@ button.tema-btn{background:transparent!important;border:1px solid var(--line)!im
     </div>
     <div class="rodape"><span id="c-st" class="st" role="status"></span><button id="c-salvar">Salvar configura&#231;&#227;o</button></div>
 
+    <h2>Taxa de entrega</h2>
+    <div class="card">
+      <div class="modo" role="radiogroup" aria-label="Como cobrar a entrega">
+        <label><input type="radio" name="frete-modo" value="bairro" checked> Por bairro</label>
+        <label><input type="radio" name="frete-modo" value="km"> Por dist&#226;ncia (km)</label>
+      </div>
+      <p class="sub" id="dica-modo">Voc&#234; cadastra cada bairro com a sua taxa, logo abaixo.</p>
+      <div id="bloco-km" hidden>
+        <strong>Onde fica o estabelecimento</strong>
+        <p class="sub">A dist&#226;ncia &#233; medida a partir daqui. Se voc&#234; estiver no local, use a localiza&#231;&#227;o do celular, que &#233; mais precisa.</p>
+        <label>Endere&#231;o do estabelecimento<input id="bar-end" maxlength="200" placeholder="Rua, n&#250;mero, bairro, cidade"></label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+          <button type="button" class="sec" id="bar-buscar">Buscar endere&#231;o</button>
+          <button type="button" class="sec" id="bar-gps">Usar minha localiza&#231;&#227;o</button>
+        </div>
+        <p class="local" id="bar-local">Localiza&#231;&#227;o ainda n&#227;o marcada.</p>
+        <p class="sub" style="font-size:.75rem">Busca de endere&#231;o: &#169; colaboradores do <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p>
+        <strong style="display:block;margin-top:16px">Faixas de dist&#226;ncia</strong>
+        <p class="sub">Exemplo: at&#233; 2 km = R$ 5,00; at&#233; 4 km = R$ 8,00. Acima da &#250;ltima faixa, o cliente v&#234; que est&#225; fora da &#225;rea de entrega. A dist&#226;ncia &#233; uma estimativa pelas ruas (linha reta + 30%).</p>
+        <div id="faixas"></div>
+        <button type="button" class="sec" id="faixa-add" style="margin-top:10px">+ Adicionar faixa</button>
+      </div>
+      <p class="sub" style="margin-top:12px">Para valer, toque em <b>Salvar configura&#231;&#227;o</b>.</p>
+    </div>
+    <div class="rodape"><span id="c-st2" class="st" role="status"></span><button id="c-salvar2">Salvar configura&#231;&#227;o</button></div>
+
+    <div id="bloco-bairros">
     <h2>Bairros e taxas</h2>
     <div class="card" id="bairros"></div>
     <div class="card">
       <strong>Novo bairro</strong>
       <div class="bairro" id="novo"></div>
+    </div>
     </div>
 
     <h2>Link para pedidos de entrega</h2>
@@ -274,6 +306,66 @@ function linhaBairro(b, aoMudar){
   return box;
 }
 
+// ---- Taxa de entrega por distancia ----
+const FRETE = {lat: null, lng: null};
+function modoFrete(){ const r = document.querySelector('input[name="frete-modo"]:checked'); return r ? r.value : "bairro"; }
+function mostrarModo(){
+  const km = modoFrete() === "km";
+  $("bloco-km").hidden = !km;
+  $("bloco-bairros").hidden = km;
+  $("dica-modo").textContent = km ? "O cliente marca onde est\u00e1 (GPS ou endere\u00e7o) e a taxa sai pela dist\u00e2ncia." : "Voc\u00ea cadastra cada bairro com a sua taxa, logo abaixo.";
+}
+document.querySelectorAll('input[name="frete-modo"]').forEach(r => r.addEventListener("change", mostrarModo));
+function mostrarLocal(){
+  const p = $("bar-local"); p.replaceChildren();
+  if (FRETE.lat == null){ p.textContent = "Localiza\u00e7\u00e3o ainda n\u00e3o marcada."; return; }
+  p.append("\u2713 Localiza\u00e7\u00e3o marcada. ");
+  const a = document.createElement("a"); a.target = "_blank"; a.rel = "noopener";
+  a.href = "https://www.google.com/maps/search/?api=1&query=" + FRETE.lat + "," + FRETE.lng;
+  a.textContent = "Conferir no mapa"; p.append(a);
+}
+function linhaFaixa(f){
+  const box = document.createElement("div"); box.className = "faixa";
+  const ate = document.createElement("input"); ate.inputMode = "decimal"; ate.className = "f-ate"; ate.placeholder = "Ex.: 2"; ate.value = f && f.ate != null ? String(f.ate).replace(".", ",") : "";
+  const tx = document.createElement("input"); tx.inputMode = "decimal"; tx.className = "f-taxa"; tx.placeholder = "0,00"; tx.value = f && f.taxa != null ? String(f.taxa).replace(".", ",") : "";
+  const la = document.createElement("label"); la.append("At\u00e9 (km)", ate);
+  const lt = document.createElement("label"); lt.append("Taxa (R$)", tx);
+  const rm = document.createElement("button"); rm.type = "button"; rm.className = "sec"; rm.textContent = "Remover";
+  rm.addEventListener("click", () => box.remove());
+  box.append(la, lt, rm);
+  return box;
+}
+function lerFaixas(){
+  return [...document.querySelectorAll("#faixas .faixa")].map(b => ({
+    ate: String(b.querySelector(".f-ate").value).trim().replace(",", "."),
+    taxa: String(b.querySelector(".f-taxa").value).trim().replace(",", ".")
+  })).filter(x => x.ate !== "" || x.taxa !== "").map(x => ({ate: Number(x.ate), taxa: x.taxa === "" ? 0 : Number(x.taxa)}));
+}
+$("faixa-add").addEventListener("click", () => $("faixas").append(linhaFaixa({})));
+$("bar-gps").addEventListener("click", () => {
+  const p = $("bar-local");
+  if (!navigator.geolocation){ p.textContent = "Este aparelho n\u00e3o informa a localiza\u00e7\u00e3o."; return; }
+  p.textContent = "Pegando a localiza\u00e7\u00e3o\u2026";
+  navigator.geolocation.getCurrentPosition(pos => {
+    FRETE.lat = Math.round(pos.coords.latitude * 1e6) / 1e6; FRETE.lng = Math.round(pos.coords.longitude * 1e6) / 1e6; mostrarLocal();
+  }, () => { p.textContent = "N\u00e3o foi poss\u00edvel pegar a localiza\u00e7\u00e3o. Libere o acesso no navegador ou busque pelo endere\u00e7o."; }, {enableHighAccuracy: true, timeout: 15000});
+});
+$("bar-buscar").addEventListener("click", async () => {
+  const p = $("bar-local"), q = $("bar-end").value.trim();
+  if (q.length < 5){ p.textContent = "Digite o endere\u00e7o com rua, n\u00famero e cidade."; return; }
+  p.textContent = "Buscando\u2026";
+  try{
+    let a = null;
+    for (let i = 0; i < 3 && a === null; i++){
+      if (i) await new Promise(ok => setTimeout(ok, 1200 * i));
+      try{ const r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&q=" + encodeURIComponent(q)); if (r.ok) a = await r.json(); }catch(e){}
+    }
+    if (a === null) throw new Error("falha");
+    if (!Array.isArray(a) || !a.length){ p.textContent = "Endere\u00e7o n\u00e3o encontrado. Tente com o nome da cidade, ou use a localiza\u00e7\u00e3o do celular no local."; return; }
+    FRETE.lat = Math.round(Number(a[0].lat) * 1e6) / 1e6; FRETE.lng = Math.round(Number(a[0].lon) * 1e6) / 1e6; mostrarLocal();
+  }catch(e){ p.textContent = "N\u00e3o foi poss\u00edvel buscar agora. Tente de novo."; }
+});
+
 function desenhar(d){
   $("a-nome").textContent = d.nome || REST;
   const temPlano = Number(d.nivel) >= 2;
@@ -299,6 +391,13 @@ function desenhar(d){
   for (const b of d.bairros) caixa.append(linhaBairro(b, recarregar));
   $("novo").replaceWith(Object.assign(linhaBairro({}, recarregar), {id: "novo"}));
   $("link").textContent = location.origin + "/cardapio-saas.html?r=" + REST;
+  const rm = document.querySelector('input[name="frete-modo"][value="' + (d.frete_modo === "km" ? "km" : "bairro") + '"]'); if (rm) rm.checked = true;
+  FRETE.lat = d.bar_lat == null ? null : Number(d.bar_lat); FRETE.lng = d.bar_lng == null ? null : Number(d.bar_lng);
+  mostrarLocal();
+  const fx = $("faixas"); fx.replaceChildren();
+  const lista = Array.isArray(d.frete_faixas) && d.frete_faixas.length ? d.frete_faixas : [{ate: 2, taxa: ""}, {ate: 4, taxa: ""}];
+  for (const f of lista) fx.append(linhaFaixa(f));
+  mostrarModo();
 }
 
 async function carregar(){
@@ -318,13 +417,22 @@ $("c-salvar").addEventListener("click", async () => {
   try{
     const {status, dados} = await api("saas-admin-delivery-salvar", {
       delivery_ativo: $("ativo").checked, pagamentos: [...document.querySelectorAll(".pg:checked")].map(c => c.value), fuso: $("fuso").value, delivery_pausado: $("pausar").checked, delivery_horarios: lerGrade(), pedido_minimo: minimo === "" ? 0 : Number(minimo),
-      whatsapp: $("zap").value, pix_chave: chave, pix_nome: $("pix-nome").value, pix_cidade: $("pix-cidade").value
+      whatsapp: $("zap").value, pix_chave: chave, pix_nome: $("pix-nome").value, pix_cidade: $("pix-cidade").value,
+      frete_modo: modoFrete(), frete_faixas: lerFaixas(), bar_lat: FRETE.lat, bar_lng: FRETE.lng
     });
     if (status === 401) return sair();
     if (status === 200 && dados && dados.ok){ $("pix-chave").value = chave; msg(st, "Configura\u00e7\u00e3o salva!", true); }
     else msg(st, (dados && dados.erro) || "N\u00e3o foi poss\u00edvel salvar.", false);
   }catch(e){ msg(st, "Sem conex\u00e3o. Tente de novo.", false); }
   finally{ btn.disabled = false; }
+});
+
+$("c-salvar2").addEventListener("click", () => {
+  $("c-salvar").click();
+  const o = $("c-st"), d = $("c-st2");
+  const espelho = new MutationObserver(() => { d.textContent = o.textContent; d.className = o.className; });
+  espelho.observe(o, {childList: true, characterData: true, subtree: true, attributes: true});
+  setTimeout(() => espelho.disconnect(), 15000);
 });
 
 $("copiar").addEventListener("click", async () => {

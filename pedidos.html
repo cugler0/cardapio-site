@@ -619,6 +619,11 @@ function cartaoDelivery(p, destaque){
   if (ent){
     const e = document.createElement("div"); e.className = "end";
     e.textContent = (p.endereco || "") + (p.bairro ? " - " + p.bairro : ""); d.append(e);
+    if (p.entrega_lat != null && p.entrega_lng != null){
+      const m = document.createElement("a"); m.target = "_blank"; m.rel = "noopener"; m.className = "end";
+      m.href = "https://www.google.com/maps/dir/?api=1&destination=" + p.entrega_lat + "," + p.entrega_lng;
+      m.textContent = "\ud83d\udccd Rota no mapa"; m.style.display = "inline-block"; m.style.marginTop = "4px"; d.append(m);
+    }
   }
 
   const ul = document.createElement("ul"); ul.className = "itens";
