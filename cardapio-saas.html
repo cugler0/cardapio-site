@@ -184,6 +184,7 @@ footer.legal{margin-top:18px;text-align:center;font-size:.8rem;color:var(--muted
           <button type="button" class="sec" id="p-calc">Calcular pelo endere&#231;o</button>
         </div>
         <p id="p-end-gps" hidden style="margin:8px 0 0;font-size:.85rem;padding:8px 10px;border-radius:10px;background:var(--surface);border:1px solid var(--line)" role="status"></p>
+        <div id="p-opcoes" hidden></div>
         <p id="p-km" style="margin:8px 0 0;font-size:.9rem" role="status">Marque onde voc&#234; est&#225; para calcular a entrega.</p>
         <p style="margin:4px 0 0;font-size:.72rem;opacity:.7">Busca de endere&#231;o: &#169; colaboradores do <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p>
       </div>
@@ -775,21 +776,53 @@ $("p-gps").addEventListener("click", () => {
     () => { p.textContent = "N\u00e3o foi poss\u00edvel pegar a localiza\u00e7\u00e3o. Libere o acesso ou use Calcular pelo endere\u00e7o."; },
     {enableHighAccuracy: true, timeout: 15000, maximumAge: 60000});
 });
+// Calcular pelo endereco: o mapa nem sempre tem o numero da casa, e ruas longas aparecem em varios
+// trechos (um por bairro). Por isso usamos o bairro para escolher o trecho certo, ou perguntamos ao cliente.
+const semAcento = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+function bairroDe(x){ const a = x.address || {}; return a.suburb || a.neighbourhood || a.quarter || a.city_district || a.residential || ""; }
+function escolherTrecho(lista){
+  const box = $("p-opcoes"); box.replaceChildren(); box.hidden = false;
+  const t = document.createElement("p"); t.style.margin = "8px 0 4px"; t.style.fontSize = ".9rem";
+  t.textContent = "Essa rua passa por mais de um bairro. Em qual voc\xea est\xe1?"; box.append(t);
+  for (const x of lista){
+    const b = document.createElement("button"); b.type = "button"; b.style.marginRight = "6px";
+    b.textContent = bairroDe(x) || "Sem nome de bairro";
+    b.addEventListener("click", () => {
+      box.hidden = true;
+      if (bairroDe(x)) $("p-bairro-txt").value = bairroDe(x);
+      aplicarLocal(Number(x.lat), Number(x.lon), "endereco");
+    });
+    box.append(b);
+  }
+}
 $("p-calc").addEventListener("click", async () => {
   const p = $("p-km"), f = DELIVERY.frete; p.style.color = "";
   const end = limpa($("p-end").value), bai = limpa($("p-bairro-txt").value);
-  if (end.length < 5){ p.textContent = "Digite o endere\u00e7o (rua e n\u00famero) primeiro."; return; }
+  if (end.length < 5){ p.textContent = "Digite o endere\xe7o (rua e n\xfamero) primeiro."; return; }
+  $("p-opcoes").hidden = true;
   p.textContent = "Calculando\u2026";
   const lat = Number(f.lat), lng = Number(f.lng), d = 0.35;
-  const url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&bounded=1&viewbox=" +
-    (lng - d) + "," + (lat + d) + "," + (lng + d) + "," + (lat - d) + "&q=" + encodeURIComponent(end + (bai ? ", " + bai : ""));
+  const url = "https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=10&countrycodes=br&bounded=1&viewbox=" +
+    (lng - d) + "," + (lat + d) + "," + (lng + d) + "," + (lat - d) + "&q=" + encodeURIComponent(end);
   try{
     const a = await buscaOSM(url);
-    if (!Array.isArray(a) || !a.length){ p.textContent = "N\u00e3o achamos esse endere\u00e7o. Confira a rua e o bairro, ou use a sua localiza\u00e7\u00e3o."; return; }
+    if (!Array.isArray(a) || !a.length){ p.textContent = "N\xe3o achamos esse endere\xe7o. Confira a rua, ou use a sua localiza\xe7\xe3o."; return; }
     $("p-end-gps").hidden = true;
-    aplicarLocal(Number(a[0].lat), Number(a[0].lon), "endereco");
-  }catch(e){ p.textContent = "N\u00e3o foi poss\u00edvel calcular agora. Use a sua localiza\u00e7\u00e3o."; }
+    const casa = a.find(x => x.address && x.address.house_number);
+    if (casa){ aplicarLocal(Number(casa.lat), Number(casa.lon), "endereco"); return; }
+    const vistos = new Set(), trechos = [];
+    for (const x of a){ const k = semAcento(bairroDe(x)); if (!vistos.has(k)){ vistos.add(k); trechos.push(x); } }
+    if (bai){
+      const alvo = semAcento(bai);
+      const certo = trechos.find(x => { const b = semAcento(bairroDe(x)); return b && (b.includes(alvo) || alvo.includes(b)); });
+      if (certo){ aplicarLocal(Number(certo.lat), Number(certo.lon), "endereco"); return; }
+    }
+    if (trechos.length === 1){ aplicarLocal(Number(trechos[0].lat), Number(trechos[0].lon), "endereco"); return; }
+    p.textContent = bai ? "N\xe3o achamos essa rua no bairro " + bai + ". Escolha abaixo, ou use a sua localiza\xe7\xe3o." : "Escolha o seu bairro abaixo, ou use a sua localiza\xe7\xe3o (mais preciso).";
+    escolherTrecho(trechos.slice(0, 8));
+  }catch(e){ p.textContent = "N\xe3o foi poss\xedvel calcular agora. Use a sua localiza\xe7\xe3o."; }
 });
+$("p-bairro-txt").addEventListener("input", () => { if (CLIENTE.lat !== null && freteKm() && CLIENTE.fonte === "endereco"){ limparLocal(); $("p-opcoes").hidden = true; $("p-km").style.color = ""; $("p-km").textContent = "Bairro mudou: calcule a entrega de novo."; atualizarDeliv(); } });
 $("p-end").addEventListener("input", () => { if (CLIENTE.lat !== null && freteKm() && CLIENTE.fonte === "endereco"){ limparLocal(); $("p-km").style.color = ""; $("p-km").textContent = "Endere\u00e7o mudou: calcule a entrega de novo."; atualizarDeliv(); } });
 
 function taxaAtual(){
