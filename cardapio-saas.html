@@ -49,6 +49,12 @@ h2{font-size:1.25rem;font-weight:700;margin:0 0 4px;letter-spacing:-.01em}
 .msg{padding:28px 0;color:var(--muted)}
 button{margin-top:10px;padding:10px 16px;border:1px solid var(--accent);background:transparent;color:var(--accent);border-radius:12px;font:inherit;font-weight:600;cursor:pointer}
 button:disabled{opacity:.6}
+#mapa-dlg{width:min(560px,94vw);max-width:94vw;border:0;border-radius:18px;padding:16px;background:var(--bg);color:var(--ink)}
+#mapa-dlg::backdrop{background:rgba(0,0,0,.5)}
+#mapa{height:min(55vh,420px);border-radius:14px;overflow:hidden;background:#e8e4dc}
+.pino{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-34px 0 0 -17px;pointer-events:none;z-index:500}
+.pino::before{content:"";position:absolute;left:0;top:0;width:34px;height:34px;border-radius:50% 50% 50% 0;background:var(--accent);transform:rotate(-45deg);box-shadow:0 4px 10px rgba(0,0,0,.35)}
+.pino::after{content:"";position:absolute;left:11px;top:9px;width:12px;height:12px;border-radius:50%;background:#fff}
 .qtd{display:flex;align-items:center;gap:10px}
 .qtd button{margin:0;width:36px;height:36px;padding:0;font-size:1.3rem;line-height:1;border-radius:50%;border-color:var(--line);color:var(--ink);background:var(--surface)}
 .qtd button[data-a="1"]{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -180,13 +186,13 @@ footer.legal{margin-top:18px;text-align:center;font-size:.8rem;color:var(--muted
       <div id="bloco-km" hidden>
         <label>Bairro<input id="p-bairro-txt" maxlength="60" autocomplete="address-level3"></label>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
-          <button type="button" class="sec" id="p-gps">&#128205; Usar minha localiza&#231;&#227;o</button>
-          <button type="button" class="sec" id="p-calc">Calcular pelo endere&#231;o</button>
+          <button type="button" class="sec" id="p-gps">&#128205; Marcar minha localiza&#231;&#227;o no mapa</button>
+          <button type="button" class="sec" id="p-calc" hidden>Calcular pelo endere&#231;o</button>
         </div>
         <p id="p-end-gps" hidden style="margin:8px 0 0;font-size:.85rem;padding:8px 10px;border-radius:10px;background:var(--surface);border:1px solid var(--line)" role="status"></p>
         <div id="p-opcoes" hidden></div>
-        <p id="p-km" style="margin:8px 0 0;font-size:.9rem" role="status">Marque onde voc&#234; est&#225; para calcular a entrega.</p>
-        <p style="margin:4px 0 0;font-size:.72rem;opacity:.7">Busca de endere&#231;o: &#169; colaboradores do <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p>
+        <p id="p-km" style="margin:8px 0 0;font-size:.9rem" role="status">Toque no bot&#227;o e confirme no mapa onde voc&#234; est&#225; para calcular a entrega.</p>
+        <p style="margin:4px 0 0;font-size:.72rem;opacity:.7">Mapa: &#169; colaboradores do <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p>
       </div>
     </div>
     <label>Pagamento
@@ -255,6 +261,19 @@ footer.legal{margin-top:18px;text-align:center;font-size:.8rem;color:var(--muted
   <p id="i-end" class="meta" hidden></p>
   <div id="i-hor" hidden></div>
   <button class="cheio" id="i-fechar" style="margin-top:16px">Fechar</button>
+</dialog>
+<dialog id="mapa-dlg" aria-labelledby="mapa-tit">
+  <strong id="mapa-tit">Onde voc&#234; est&#225;?</strong>
+  <p id="mapa-dica" style="margin:6px 0 8px;font-size:.9rem"></p>
+  <div style="position:relative">
+    <div id="mapa"></div>
+    <div class="pino" aria-hidden="true"></div>
+  </div>
+  <p id="mapa-info" style="margin:8px 0 0;font-weight:700" role="status"></p>
+  <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
+    <button type="button" id="mapa-cancelar">Cancelar</button>
+    <button type="button" id="mapa-ok" style="background:var(--accent);color:#fff">Confirmar este local</button>
+  </div>
 </dialog>
 <script>
 /* qrcode-generator 1.4.4, MIT, Kazuhiko Arase */
@@ -768,13 +787,61 @@ async function enderecoDoPonto(lat, lng){
     caixa.textContent = "N\u00e3o conseguimos ler o endere\u00e7o deste local agora. Confira o endere\u00e7o acima.";
   }
 }
-$("p-gps").addEventListener("click", () => {
-  const p = $("p-km"); p.style.color = "";
-  if (!navigator.geolocation){ p.textContent = "Este aparelho n\u00e3o informa a localiza\u00e7\u00e3o. Use Calcular pelo endere\u00e7o."; return; }
-  p.textContent = "Pegando a sua localiza\u00e7\u00e3o\u2026";
-  navigator.geolocation.getCurrentPosition(pos => { aplicarLocal(pos.coords.latitude, pos.coords.longitude, "gps"); enderecoDoPonto(pos.coords.latitude, pos.coords.longitude); },
-    () => { p.textContent = "N\u00e3o foi poss\u00edvel pegar a localiza\u00e7\u00e3o. Libere o acesso ou use Calcular pelo endere\u00e7o."; },
-    {enableHighAccuracy: true, timeout: 15000, maximumAge: 60000});
+// ---- Mapa para o cliente marcar onde esta (GPS + ajuste arrastando o mapa) ----
+let MAPA = null, LEAFLET = null;
+function carregarLeaflet(){
+  if (LEAFLET) return LEAFLET;
+  LEAFLET = new Promise((ok, erro) => {
+    const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"; document.head.append(css);
+    const js = document.createElement("script"); js.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+    js.onload = () => ok(window.L); js.onerror = () => { LEAFLET = null; erro(new Error("mapa")); };
+    document.head.append(js);
+  });
+  return LEAFLET;
+}
+function infoMapa(){
+  if (!MAPA) return;
+  const c = MAPA.getCenter(), f = DELIVERY.frete;
+  const km = distKm(Number(f.lat), Number(f.lng), c.lat, c.lng);
+  const fx = f.faixas.map(x => ({ate: Number(x.ate), taxa: Number(x.taxa)})).sort((a, b) => a.ate - b.ate).find(x => km <= x.ate);
+  const el = $("mapa-info");
+  el.style.color = fx ? "" : "var(--erro, #c0392b)";
+  el.textContent = String(km).replace(".", ",") + " km \xb7 " + (fx ? "Entrega " + reais(fx.taxa) : "fora da \xe1rea de entrega");
+  $("mapa-ok").disabled = !fx;
+}
+async function abrirMapa(){
+  const dlg = $("mapa-dlg"), f = DELIVERY.frete;
+  $("mapa-dica").textContent = "Pegando a sua localiza\xe7\xe3o\u2026";
+  $("mapa-info").textContent = "";
+  dlg.showModal();
+  let L;
+  try{ L = await carregarLeaflet(); }catch(e){ $("mapa-dica").textContent = "N\xe3o foi poss\xedvel abrir o mapa agora. Tente de novo."; return; }
+  const inicio = CLIENTE.lat !== null ? [CLIENTE.lat, CLIENTE.lng] : [Number(f.lat), Number(f.lng)];
+  if (!MAPA){
+    MAPA = L.map("mapa", {zoomControl: true, attributionControl: true}).setView(inicio, CLIENTE.lat !== null ? 18 : 15);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom: 19, attribution: "\xa9 OpenStreetMap"}).addTo(MAPA);
+    MAPA.on("move", infoMapa);
+  } else {
+    MAPA.setView(inicio, CLIENTE.lat !== null ? 18 : 15);
+  }
+  setTimeout(() => { MAPA.invalidateSize(); infoMapa(); }, 50);
+  if (CLIENTE.lat !== null){ $("mapa-dica").textContent = "Arraste o mapa para deixar o pino em cima da sua casa."; return; }
+  if (!navigator.geolocation){ $("mapa-dica").textContent = "Arraste o mapa at\xe9 a sua casa e deixe o pino em cima dela."; return; }
+  navigator.geolocation.getCurrentPosition(pos => {
+    MAPA.setView([pos.coords.latitude, pos.coords.longitude], 18);
+    $("mapa-dica").textContent = "Este \xe9 o seu local agora. Se precisar, arraste o mapa para deixar o pino em cima da sua casa.";
+  }, () => {
+    $("mapa-dica").textContent = "N\xe3o conseguimos a sua localiza\xe7\xe3o. Arraste o mapa at\xe9 a sua casa e deixe o pino em cima dela.";
+  }, {enableHighAccuracy: true, timeout: 15000, maximumAge: 30000});
+}
+$("p-gps").addEventListener("click", abrirMapa);
+$("mapa-cancelar").addEventListener("click", () => $("mapa-dlg").close());
+$("mapa-ok").addEventListener("click", () => {
+  const c = MAPA.getCenter();
+  $("mapa-dlg").close();
+  $("p-end").value = ""; $("p-bairro-txt").value = "";
+  aplicarLocal(c.lat, c.lng, "gps");
+  enderecoDoPonto(c.lat, c.lng);
 });
 // Calcular pelo endereco: o mapa nem sempre tem o numero da casa, e ruas longas aparecem em varios
 // trechos (um por bairro). Por isso usamos o bairro para escolher o trecho certo, ou perguntamos ao cliente.
