@@ -51,7 +51,9 @@ button{margin-top:10px;padding:10px 16px;border:1px solid var(--accent);backgrou
 button:disabled{opacity:.6}
 #mapa-dlg{width:min(560px,94vw);max-width:94vw;border:0;border-radius:18px;padding:16px;background:var(--bg);color:var(--ink)}
 #mapa-dlg::backdrop{background:rgba(0,0,0,.5)}
-#mapa{height:min(55vh,420px);border-radius:14px;overflow:hidden;background:#e8e4dc}
+#mapa-dlg{max-height:94vh;overflow:auto}
+.m-campos input[readonly]{background:var(--surface);opacity:.85}
+#mapa{height:min(38vh,320px);border-radius:14px;overflow:hidden;background:#e8e4dc}
 .pino{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-34px 0 0 -17px;pointer-events:none;z-index:500}
 .pino::before{content:"";position:absolute;left:0;top:0;width:34px;height:34px;border-radius:50% 50% 50% 0;background:var(--accent);transform:rotate(-45deg);box-shadow:0 4px 10px rgba(0,0,0,.35)}
 .pino::after{content:"";position:absolute;left:11px;top:9px;width:12px;height:12px;border-radius:50%;background:#fff}
@@ -181,17 +183,17 @@ footer.legal{margin-top:18px;text-align:center;font-size:.8rem;color:var(--muted
     </div>
     <label>Telefone (WhatsApp)<input id="p-tel" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="(67) 99999-9999"></label>
     <div id="bloco-end">
-      <label>Endere&#231;o<input id="p-end" maxlength="200" autocomplete="street-address" placeholder="Rua, n&#250;mero, complemento"></label>
+      <label id="l-end">Endere&#231;o<input id="p-end" maxlength="200" autocomplete="street-address" placeholder="Rua, n&#250;mero, complemento"></label>
       <label id="l-bairro-sel">Bairro<select id="p-bairro"></select></label>
       <div id="bloco-km" hidden>
-        <label>Bairro<input id="p-bairro-txt" maxlength="60" autocomplete="address-level3"></label>
+        <input id="p-bairro-txt" type="hidden">
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
-          <button type="button" class="sec" id="p-gps">&#128205; Marcar minha localiza&#231;&#227;o no mapa</button>
+          <button type="button" class="sec" id="p-gps">&#128205; Usar minha localiza&#231;&#227;o</button>
           <button type="button" class="sec" id="p-calc" hidden>Calcular pelo endere&#231;o</button>
         </div>
         <p id="p-end-gps" hidden style="margin:8px 0 0;font-size:.85rem;padding:8px 10px;border-radius:10px;background:var(--surface);border:1px solid var(--line)" role="status"></p>
         <div id="p-opcoes" hidden></div>
-        <p id="p-km" style="margin:8px 0 0;font-size:.9rem" role="status">Toque no bot&#227;o e confirme no mapa onde voc&#234; est&#225; para calcular a entrega.</p>
+        <p id="p-km" style="margin:8px 0 0;font-size:.9rem" role="status">Toque em Usar minha localiza&#231;&#227;o para marcar o endere&#231;o e calcular a entrega.</p>
         <p style="margin:4px 0 0;font-size:.72rem;opacity:.7">Mapa: &#169; colaboradores do <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p>
       </div>
     </div>
@@ -270,7 +272,18 @@ footer.legal{margin-top:18px;text-align:center;font-size:.8rem;color:var(--muted
     <div class="pino" aria-hidden="true"></div>
   </div>
   <p id="mapa-info" style="margin:8px 0 0;font-weight:700" role="status"></p>
-  <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
+  <div class="m-campos">
+    <label>Rua<input id="m-rua" readonly></label>
+    <label>Bairro<input id="m-bairro" readonly></label>
+    <div class="tipos" role="radiogroup" aria-label="Tipo de endere&#231;o">
+      <label class="tipo"><input type="radio" name="m-tipo" value="casa" checked> Casa</label>
+      <label class="tipo"><input type="radio" name="m-tipo" value="apto"> Apartamento</label>
+    </div>
+    <label>N&#250;mero<input id="m-num" inputmode="numeric" maxlength="8" autocomplete="off"></label>
+    <label id="l-m-apto" hidden>Apartamento / bloco<input id="m-apto" maxlength="20" autocomplete="off" placeholder="Ex.: Apto 32, bloco B"></label>
+    <p id="m-falta" style="margin:6px 0 0;font-size:.85rem;opacity:.8"></p>
+  </div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;position:sticky;bottom:-16px;background:var(--bg);padding:6px 0 4px;margin-bottom:-4px">
     <button type="button" id="mapa-cancelar">Cancelar</button>
     <button type="button" id="mapa-ok" style="background:var(--accent);color:#fff">Confirmar este local</button>
   </div>
@@ -710,7 +723,8 @@ function abrirPainel(){
     const rEnt = document.querySelector('input[name="p-tipo"][value="entrega"]');
     const rRet = document.querySelector('input[name="p-tipo"][value="retirada"]');
     const km = freteKm();
-    $("l-bairro-sel").hidden = km; $("bloco-km").hidden = !km;
+    $("l-bairro-sel").hidden = km; $("bloco-km").hidden = !km; $("l-end").hidden = km;
+    if (km && CLIENTE.lat === null) $("p-end").value = "";
     const entregaOk = km ? (DELIVERY.frete.lat != null && DELIVERY.frete.faixas.length > 0) : DELIVERY.bairros.length > 0;
     if (!entregaOk){ rEnt.disabled = true; rRet.checked = true; }
     try{ if (km && !$("p-bairro-txt").value) $("p-bairro-txt").value = localStorage.getItem("bairro") || ""; }catch(e){}
@@ -807,8 +821,49 @@ function infoMapa(){
   const el = $("mapa-info");
   el.style.color = fx ? "" : "var(--erro, #c0392b)";
   el.textContent = String(km).replace(".", ",") + " km \xb7 " + (fx ? "Entrega " + reais(fx.taxa) : "fora da \xe1rea de entrega");
-  $("mapa-ok").disabled = !fx;
+  M_END.area = !!fx;
+  validarMapa();
 }
+// ---- Endereco dentro do mapa: rua e bairro vem do ponto do pino; o cliente so digita o numero ----
+let REV_ID = 0, REV_T = null;
+const M_END = {rua: "", bairro: "", ok: false, area: false, livre: false};
+function tipoEnd(){ const r = document.querySelector('input[name="m-tipo"]:checked'); return r ? r.value : "casa"; }
+function validarMapa(){
+  const num = $("m-num").value.trim(), apto = $("m-apto").value.trim();
+  const numOk = /\d/.test(num);
+  const aptoOk = tipoEnd() !== "apto" || apto.length > 0;
+  const rua = M_END.livre ? $("m-rua").value.trim() : M_END.rua;
+  $("mapa-ok").disabled = !(M_END.area && rua.length >= 3 && numOk && aptoOk);
+  const falta = !M_END.area ? "" : (rua.length < 3 ? "Aguarde a rua aparecer." : (!numOk ? "Digite o n\xfamero." : (!aptoOk ? "Digite o apartamento." : "")));
+  $("m-falta").textContent = falta;
+}
+function lerRuaDoPino(){
+  clearTimeout(REV_T);
+  if (!MAPA) return;
+  M_END.rua = ""; M_END.bairro = ""; M_END.livre = false;
+  $("m-rua").value = ""; $("m-rua").readOnly = true; $("m-rua").placeholder = "procurando\u2026";
+  $("m-bairro").value = ""; $("m-bairro").readOnly = true; $("m-bairro").placeholder = "procurando\u2026";
+  validarMapa();
+  REV_T = setTimeout(async () => {
+    const id = ++REV_ID, c = MAPA.getCenter();
+    try{
+      const a = await buscaOSM("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&lat=" + c.lat + "&lon=" + c.lng);
+      if (id !== REV_ID) return;
+      const ad = (a && a.address) || {};
+      M_END.rua = ad.road || ad.pedestrian || ad.residential || ad.footway || "";
+      M_END.bairro = ad.suburb || ad.neighbourhood || ad.quarter || ad.city_district || "";
+    }catch(e){ if (id !== REV_ID) return; }
+    $("m-rua").value = M_END.rua; $("m-bairro").value = M_END.bairro;
+    $("m-rua").placeholder = ""; $("m-bairro").placeholder = "";
+    if (!M_END.rua){
+      // o mapa nao tem o nome desta rua: deixa o cliente digitar
+      M_END.livre = true; $("m-rua").readOnly = false; $("m-bairro").readOnly = false;
+      $("m-rua").placeholder = "Digite o nome da rua"; $("m-bairro").placeholder = "Digite o bairro";
+    }
+    validarMapa();
+  }, 700);
+}
+
 async function abrirMapa(){
   const dlg = $("mapa-dlg"), f = DELIVERY.frete;
   $("mapa-dica").textContent = "Pegando a sua localiza\xe7\xe3o\u2026";
@@ -821,10 +876,11 @@ async function abrirMapa(){
     MAPA = L.map("mapa", {zoomControl: true, attributionControl: true}).setView(inicio, CLIENTE.lat !== null ? 18 : 15);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom: 19, attribution: "\xa9 OpenStreetMap"}).addTo(MAPA);
     MAPA.on("move", infoMapa);
+    MAPA.on("moveend", lerRuaDoPino);
   } else {
     MAPA.setView(inicio, CLIENTE.lat !== null ? 18 : 15);
   }
-  setTimeout(() => { MAPA.invalidateSize(); infoMapa(); }, 50);
+  setTimeout(() => { MAPA.invalidateSize(); infoMapa(); lerRuaDoPino(); }, 50);
   if (CLIENTE.lat !== null){ $("mapa-dica").textContent = "Arraste o mapa para deixar o pino em cima da sua casa."; return; }
   if (!navigator.geolocation){ $("mapa-dica").textContent = "Arraste o mapa at\xe9 a sua casa e deixe o pino em cima dela."; return; }
   navigator.geolocation.getCurrentPosition(pos => {
@@ -838,11 +894,20 @@ $("p-gps").addEventListener("click", abrirMapa);
 $("mapa-cancelar").addEventListener("click", () => $("mapa-dlg").close());
 $("mapa-ok").addEventListener("click", () => {
   const c = MAPA.getCenter();
+  const rua = M_END.livre ? limpa($("m-rua").value) : M_END.rua;
+  const bairro = M_END.livre ? limpa($("m-bairro").value) : M_END.bairro;
+  const num = limpa($("m-num").value), apto = limpa($("m-apto").value);
+  const end = rua + ", " + num + (tipoEnd() === "apto" ? " - Apto " + apto : "");
   $("mapa-dlg").close();
-  $("p-end").value = ""; $("p-bairro-txt").value = "";
+  $("p-end").value = end; $("p-bairro-txt").value = bairro;
   aplicarLocal(c.lat, c.lng, "gps");
-  enderecoDoPonto(c.lat, c.lng);
+  $("p-end-gps").hidden = false;
+  $("p-end-gps").textContent = "Entregar em: " + end + (bairro ? " \u2013 " + bairro : "");
+  $("p-gps").textContent = "\ud83d\udccd Alterar localiza\xe7\xe3o";
 });
+document.querySelectorAll('input[name="m-tipo"]').forEach(r => r.addEventListener("change", () => { $("l-m-apto").hidden = tipoEnd() !== "apto"; validarMapa(); }));
+["m-num", "m-apto", "m-rua", "m-bairro"].forEach(id => $(id).addEventListener("input", validarMapa));
+
 // Calcular pelo endereco: o mapa nem sempre tem o numero da casa, e ruas longas aparecem em varios
 // trechos (um por bairro). Por isso usamos o bairro para escolher o trecho certo, ou perguntamos ao cliente.
 const semAcento = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
