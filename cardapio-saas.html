@@ -240,6 +240,15 @@ footer.legal{margin-top:18px;text-align:center;font-size:.8rem;color:var(--muted
     <button id="fim-fechar" style="margin-top:14px">Fechar</button>
   </div>
 </dialog>
+<dialog id="conf" aria-labelledby="cf-tit">
+  <h2 id="cf-tit">Confira o endere&#231;o</h2>
+  <p class="meta">O seu pedido vai ser entregue em:</p>
+  <p id="cf-end" style="font-size:1.15rem;font-weight:700;margin:6px 0 2px;color:var(--ink)"></p>
+  <p id="cf-bai" class="meta"></p>
+  <p id="cf-taxa" class="meta"></p>
+  <button class="cheio" id="cf-ok" type="button" style="margin-top:14px">Est&#225; certo, enviar pedido</button>
+  <button id="cf-corrigir" type="button" style="width:100%;margin-top:10px">Corrigir o endere&#231;o</button>
+</dialog>
 <dialog id="cm">
   <h2>Conta d<span id="cm-art">a</span> <span id="cm-rot">mesa</span></h2>
   <div id="cm-corpo"></div>
@@ -971,6 +980,12 @@ $("p-enviar").addEventListener("click", async () => {
     corpo = {r: REST, tipo, nome, telefone: tel, endereco, bairro, pagamento: pag, observacoes: limpa($("p-obs").value), itens};
     if (tipo === "entrega" && freteKm()){ corpo.lat = CLIENTE.lat; corpo.lng = CLIENTE.lng; }
     if (troco > 0) corpo.troco_para = troco;
+    // Antes de enviar: o cliente confere o endereco de entrega
+    if (tipo === "entrega" && !(await confirmarEndereco(endereco, bairro))){
+      msg.textContent = "Corrija o endere\u00e7o e toque em Enviar pedido de novo.";
+      $("p-end").focus();
+      return;
+    }
     const tk = tsToken();
     if (!tk){ msg.textContent = "Aguarde a verifica\u00e7\u00e3o de seguran\u00e7a e tente de novo."; return; }
     corpo.turnstile = tk;
@@ -1022,6 +1037,22 @@ $("p-enviar").addEventListener("click", async () => {
     btn.disabled = false;
   }
 });
+
+// ===== Janela para o cliente conferir o endereco antes de enviar =====
+function confirmarEndereco(endereco, bairro){
+  return new Promise(ok => {
+    const d = $("conf");
+    $("cf-end").textContent = endereco;
+    $("cf-bai").textContent = bairro ? "Bairro: " + bairro : ""; $("cf-bai").hidden = !bairro;
+    const taxa = taxaAtual();
+    $("cf-taxa").textContent = (freteKm() && CLIENTE.km != null ? "Dist\u00e2ncia: " + String(CLIENTE.km).replace(".", ",") + " km \u00b7 " : "") + "Taxa de entrega: " + reais(taxa);
+    d.returnValue = "";
+    $("cf-ok").onclick = () => d.close("ok");
+    $("cf-corrigir").onclick = () => d.close("corrigir");
+    d.onclose = () => { d.onclose = null; ok(d.returnValue === "ok"); };
+    d.showModal();
+  });
+}
 
 // ===== Tela final do delivery (com Pix, quando houver) =====
 function mostrarFim(resp){
