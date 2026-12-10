@@ -49,14 +49,6 @@ h2{font-size:1.25rem;font-weight:700;margin:0 0 4px;letter-spacing:-.01em}
 .msg{padding:28px 0;color:var(--muted)}
 button{margin-top:10px;padding:10px 16px;border:1px solid var(--accent);background:transparent;color:var(--accent);border-radius:12px;font:inherit;font-weight:600;cursor:pointer}
 button:disabled{opacity:.6}
-#mapa-dlg{width:min(560px,94vw);max-width:94vw;border:0;border-radius:18px;padding:16px;background:var(--bg);color:var(--ink)}
-#mapa-dlg::backdrop{background:rgba(0,0,0,.5)}
-#mapa-dlg{max-height:94vh;overflow:auto}
-.m-campos input[readonly]{background:var(--surface);opacity:.85}
-#mapa{height:min(38vh,320px);border-radius:14px;overflow:hidden;background:#e8e4dc}
-.pino{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-34px 0 0 -17px;pointer-events:none;z-index:500}
-.pino::before{content:"";position:absolute;left:0;top:0;width:34px;height:34px;border-radius:50% 50% 50% 0;background:var(--accent);transform:rotate(-45deg);box-shadow:0 4px 10px rgba(0,0,0,.35)}
-.pino::after{content:"";position:absolute;left:11px;top:9px;width:12px;height:12px;border-radius:50%;background:#fff}
 .qtd{display:flex;align-items:center;gap:10px}
 .qtd button{margin:0;width:36px;height:36px;padding:0;font-size:1.3rem;line-height:1;border-radius:50%;border-color:var(--line);color:var(--ink);background:var(--surface)}
 .qtd button[data-a="1"]{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -141,6 +133,16 @@ footer.legal{margin-top:18px;text-align:center;font-size:.8rem;color:var(--muted
 #p-lista .pl-c button:last-child{background:var(--accent);border-color:var(--accent);color:#fff}
 #p-lista .pl-c button:disabled{opacity:.4}
 #p-lista .pl-q{min-width:18px;text-align:center;font-weight:800}
+/* ===== Endereco com Google: sugestoes e mapa para ajustar o ponto ===== */
+.sug{list-style:none;margin:4px 0 0;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:var(--sombra)}
+.sug li{padding:10px;border-radius:8px;cursor:pointer;font-size:.92rem;color:var(--ink)}
+.sug li small{display:block;color:var(--muted);font-size:.8rem}
+.sug li:hover{background:var(--accent-soft)}
+.sug li.gm{padding:2px 10px;font-size:.7rem;color:var(--muted);cursor:default;text-align:right;background:transparent}
+.mapa-box{position:relative;height:220px;margin-top:10px;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+.mapa-box #p-mapa{position:absolute;inset:0}
+.mapa-pin{position:absolute;left:50%;top:50%;width:34px;height:34px;transform:translate(-50%,-100%);pointer-events:none;color:var(--accent);filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
+.mapa-dica{margin:6px 0 0;font-size:.82rem;color:var(--muted)}
 </style>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 </head>
@@ -183,18 +185,22 @@ footer.legal{margin-top:18px;text-align:center;font-size:.8rem;color:var(--muted
     </div>
     <label>Telefone (WhatsApp)<input id="p-tel" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="(67) 99999-9999"></label>
     <div id="bloco-end">
-      <label id="l-end">Endere&#231;o<input id="p-end" maxlength="200" autocomplete="street-address" placeholder="Rua, n&#250;mero, complemento"></label>
+      <label>Endere&#231;o<input id="p-end" maxlength="200" autocomplete="street-address" placeholder="Rua, n&#250;mero, complemento"></label>
+      <ul id="p-sug" class="sug" role="listbox" aria-label="Sugest&#245;es de endere&#231;o" hidden></ul>
       <label id="l-bairro-sel">Bairro<select id="p-bairro"></select></label>
       <div id="bloco-km" hidden>
-        <input id="p-bairro-txt" type="hidden">
+        <label>Bairro<input id="p-bairro-txt" maxlength="60" autocomplete="address-level3"></label>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
           <button type="button" class="sec" id="p-gps">&#128205; Usar minha localiza&#231;&#227;o</button>
-          <button type="button" class="sec" id="p-calc" hidden>Calcular pelo endere&#231;o</button>
+          <button type="button" class="sec" id="p-calc">Calcular pelo endere&#231;o</button>
         </div>
         <p id="p-end-gps" hidden style="margin:8px 0 0;font-size:.85rem;padding:8px 10px;border-radius:10px;background:var(--surface);border:1px solid var(--line)" role="status"></p>
         <div id="p-opcoes" hidden></div>
-        <p id="p-km" style="margin:8px 0 0;font-size:.9rem" role="status">Toque em Usar minha localiza&#231;&#227;o para marcar o endere&#231;o e calcular a entrega.</p>
-        <p style="margin:4px 0 0;font-size:.72rem;opacity:.7">Mapa: &#169; colaboradores do <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p>
+        <p id="p-km" style="margin:8px 0 0;font-size:.9rem" role="status">Marque onde voc&#234; est&#225; para calcular a entrega.</p>
+        <div id="p-mapa-box" hidden>
+          <div class="mapa-box"><div id="p-mapa"></div><svg class="mapa-pin" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.3 7 13 7 13s7-7.7 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg></div>
+          <p class="mapa-dica">Arraste o mapa para colocar o alfinete em cima da sua casa.</p>
+        </div>
       </div>
     </div>
     <label>Pagamento
@@ -264,30 +270,6 @@ footer.legal{margin-top:18px;text-align:center;font-size:.8rem;color:var(--muted
   <div id="i-hor" hidden></div>
   <button class="cheio" id="i-fechar" style="margin-top:16px">Fechar</button>
 </dialog>
-<dialog id="mapa-dlg" aria-labelledby="mapa-tit">
-  <strong id="mapa-tit">Onde voc&#234; est&#225;?</strong>
-  <p id="mapa-dica" style="margin:6px 0 8px;font-size:.9rem"></p>
-  <div style="position:relative">
-    <div id="mapa"></div>
-    <div class="pino" aria-hidden="true"></div>
-  </div>
-  <p id="mapa-info" style="margin:8px 0 0;font-weight:700" role="status"></p>
-  <div class="m-campos">
-    <label>Rua<input id="m-rua" readonly></label>
-    <label>Bairro<input id="m-bairro" readonly></label>
-    <div class="tipos" role="radiogroup" aria-label="Tipo de endere&#231;o">
-      <label class="tipo"><input type="radio" name="m-tipo" value="casa" checked> Casa</label>
-      <label class="tipo"><input type="radio" name="m-tipo" value="apto"> Apartamento</label>
-    </div>
-    <label>N&#250;mero<input id="m-num" inputmode="numeric" maxlength="8" autocomplete="off"></label>
-    <label id="l-m-apto" hidden>Apartamento / bloco<input id="m-apto" maxlength="20" autocomplete="off" placeholder="Ex.: Apto 32, bloco B"></label>
-    <p id="m-falta" style="margin:6px 0 0;font-size:.85rem;opacity:.8"></p>
-  </div>
-  <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;position:sticky;bottom:-16px;background:var(--bg);padding:6px 0 4px;margin-bottom:-4px">
-    <button type="button" id="mapa-cancelar">Cancelar</button>
-    <button type="button" id="mapa-ok" style="background:var(--accent);color:#fff">Confirmar este local</button>
-  </div>
-</dialog>
 <script>
 /* qrcode-generator 1.4.4, MIT, Kazuhiko Arase */
 var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],f={},c=function(t,r){o=function(t){for(var r=new Array(t),e=0;e<t;e+=1){r[e]=new Array(t);for(var n=0;n<t;n+=1)r[e][n]=null}return r}(i=4*e+17),l(0,0),l(i-7,0),l(0,i-7),s(),h(),d(t,r),e>=7&&v(t),null==a&&(a=p(e,n,u)),w(a,r)},l=function(t,r){for(var e=-1;e<=7;e+=1)if(!(t+e<=-1||i<=t+e))for(var n=-1;n<=7;n+=1)r+n<=-1||i<=r+n||(o[t+e][r+n]=0<=e&&e<=6&&(0==n||6==n)||0<=n&&n<=6&&(0==e||6==e)||2<=e&&e<=4&&2<=n&&n<=4)},h=function(){for(var t=8;t<i-8;t+=1)null==o[t][6]&&(o[t][6]=t%2==0);for(var r=8;r<i-8;r+=1)null==o[6][r]&&(o[6][r]=r%2==0)},s=function(){for(var t=B.getPatternPosition(e),r=0;r<t.length;r+=1)for(var n=0;n<t.length;n+=1){var i=t[r],a=t[n];if(null==o[i][a])for(var u=-2;u<=2;u+=1)for(var f=-2;f<=2;f+=1)o[i+u][a+f]=-2==u||2==u||-2==f||2==f||0==u&&0==f}},v=function(t){for(var r=B.getBCHTypeNumber(e),n=0;n<18;n+=1){var a=!t&&1==(r>>n&1);o[Math.floor(n/3)][n%3+i-8-3]=a}for(n=0;n<18;n+=1){a=!t&&1==(r>>n&1);o[n%3+i-8-3][Math.floor(n/3)]=a}},d=function(t,r){for(var e=n<<3|r,a=B.getBCHTypeInfo(e),u=0;u<15;u+=1){var f=!t&&1==(a>>u&1);u<6?o[u][8]=f:u<8?o[u+1][8]=f:o[i-15+u][8]=f}for(u=0;u<15;u+=1){f=!t&&1==(a>>u&1);u<8?o[8][i-u-1]=f:u<9?o[8][15-u-1+1]=f:o[8][15-u-1]=f}o[i-8][8]=!t},w=function(t,r){for(var e=-1,n=i-1,a=7,u=0,f=B.getMaskFunction(r),c=i-1;c>0;c-=2)for(6==c&&(c-=1);;){for(var g=0;g<2;g+=1)if(null==o[n][c-g]){var l=!1;u<t.length&&(l=1==(t[u]>>>a&1)),f(n,c-g)&&(l=!l),o[n][c-g]=l,-1==(a-=1)&&(u+=1,a=7)}if((n+=e)<0||i<=n){n-=e,e=-e;break}}},p=function(t,r,e){for(var n=A.getRSBlocks(t,r),o=b(),i=0;i<e.length;i+=1){var a=e[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var u=0;for(i=0;i<n.length;i+=1)u+=n[i].dataCount;if(o.getLengthInBits()>8*u)throw"code length overflow. ("+o.getLengthInBits()+">"+8*u+")";for(o.getLengthInBits()+4<=8*u&&o.put(0,4);o.getLengthInBits()%8!=0;)o.putBit(!1);for(;!(o.getLengthInBits()>=8*u||(o.put(236,8),o.getLengthInBits()>=8*u));)o.put(17,8);return function(t,r){for(var e=0,n=0,o=0,i=new Array(r.length),a=new Array(r.length),u=0;u<r.length;u+=1){var f=r[u].dataCount,c=r[u].totalCount-f;n=Math.max(n,f),o=Math.max(o,c),i[u]=new Array(f);for(var g=0;g<i[u].length;g+=1)i[u][g]=255&t.getBuffer()[g+e];e+=f;var l=B.getErrorCorrectPolynomial(c),h=k(i[u],l.getLength()-1).mod(l);for(a[u]=new Array(l.getLength()-1),g=0;g<a[u].length;g+=1){var s=g+h.getLength()-a[u].length;a[u][g]=s>=0?h.getAt(s):0}}var v=0;for(g=0;g<r.length;g+=1)v+=r[g].totalCount;var d=new Array(v),w=0;for(g=0;g<n;g+=1)for(u=0;u<r.length;u+=1)g<i[u].length&&(d[w]=i[u][g],w+=1);for(g=0;g<o;g+=1)for(u=0;u<r.length;u+=1)g<a[u].length&&(d[w]=a[u][g],w+=1);return d}(o,n)};f.addData=function(t,r){var e=null;switch(r=r||"Byte"){case"Numeric":e=M(t);break;case"Alphanumeric":e=x(t);break;case"Byte":e=m(t);break;case"Kanji":e=L(t);break;default:throw"mode:"+r}u.push(e),a=null},f.isDark=function(t,r){if(t<0||i<=t||r<0||i<=r)throw t+","+r;return o[t][r]},f.getModuleCount=function(){return i},f.make=function(){if(e<1){for(var t=1;t<40;t++){for(var r=A.getRSBlocks(t,n),o=b(),i=0;i<u.length;i++){var a=u[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var g=0;for(i=0;i<r.length;i++)g+=r[i].dataCount;if(o.getLengthInBits()<=8*g)break}e=t}c(!1,function(){for(var t=0,r=0,e=0;e<8;e+=1){c(!0,e);var n=B.getLostPoint(f);(0==e||t>n)&&(t=n,r=e)}return r}())},f.createTableTag=function(t,r){t=t||2;var e="";e+='<table style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: "+(r=void 0===r?4*t:r)+"px;",e+='">',e+="<tbody>";for(var n=0;n<f.getModuleCount();n+=1){e+="<tr>";for(var o=0;o<f.getModuleCount();o+=1)e+='<td style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: 0px;",e+=" width: "+t+"px;",e+=" height: "+t+"px;",e+=" background-color: ",e+=f.isDark(n,o)?"#000000":"#ffffff",e+=";",e+='"/>';e+="</tr>"}return e+="</tbody>",e+="</table>"},f.createSvgTag=function(t,r,e,n){var o={};"object"==typeof arguments[0]&&(t=(o=arguments[0]).cellSize,r=o.margin,e=o.alt,n=o.title),t=t||2,r=void 0===r?4*t:r,(e="string"==typeof e?{text:e}:e||{}).text=e.text||null,e.id=e.text?e.id||"qrcode-description":null,(n="string"==typeof n?{text:n}:n||{}).text=n.text||null,n.id=n.text?n.id||"qrcode-title":null;var i,a,u,c,g=f.getModuleCount()*t+2*r,l="";for(c="l"+t+",0 0,"+t+" -"+t+",0 0,-"+t+"z ",l+='<svg version="1.1" xmlns="http://www.w3.org/2000/svg"',l+=o.scalable?"":' width="'+g+'px" height="'+g+'px"',l+=' viewBox="0 0 '+g+" "+g+'" ',l+=' preserveAspectRatio="xMinYMin meet"',l+=n.text||e.text?' role="img" aria-labelledby="'+y([n.id,e.id].join(" ").trim())+'"':"",l+=">",l+=n.text?'<title id="'+y(n.id)+'">'+y(n.text)+"</title>":"",l+=e.text?'<description id="'+y(e.id)+'">'+y(e.text)+"</description>":"",l+='<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>',l+='<path d="',a=0;a<f.getModuleCount();a+=1)for(u=a*t+r,i=0;i<f.getModuleCount();i+=1)f.isDark(a,i)&&(l+="M"+(i*t+r)+","+u+c);return l+='" stroke="transparent" fill="black"/>',l+="</svg>"},f.createDataURL=function(t,r){t=t||2,r=void 0===r?4*t:r;var e=f.getModuleCount()*t+2*r,n=r,o=e-r;return I(e,e,function(r,e){if(n<=r&&r<o&&n<=e&&e<o){var i=Math.floor((r-n)/t),a=Math.floor((e-n)/t);return f.isDark(a,i)?0:1}return 1})},f.createImgTag=function(t,r,e){t=t||2,r=void 0===r?4*t:r;var n=f.getModuleCount()*t+2*r,o="";return o+="<img",o+=' src="',o+=f.createDataURL(t,r),o+='"',o+=' width="',o+=n,o+='"',o+=' height="',o+=n,o+='"',e&&(o+=' alt="',o+=y(e),o+='"'),o+="/>"};var y=function(t){for(var r="",e=0;e<t.length;e+=1){var n=t.charAt(e);switch(n){case"<":r+="&lt;";break;case">":r+="&gt;";break;case"&":r+="&amp;";break;case'"':r+="&quot;";break;default:r+=n}}return r};return f.createASCII=function(t,r){if((t=t||1)<2)return function(t){t=void 0===t?2:t;var r,e,n,o,i,a=1*f.getModuleCount()+2*t,u=t,c=a-t,g={"\u2588\u2588":"\u2588","\u2588 ":"\u2580"," \u2588":"\u2584","  ":" "},l={"\u2588\u2588":"\u2580","\u2588 ":"\u2580"," \u2588":" ","  ":" "},h="";for(r=0;r<a;r+=2){for(n=Math.floor((r-u)/1),o=Math.floor((r+1-u)/1),e=0;e<a;e+=1)i="\u2588",u<=e&&e<c&&u<=r&&r<c&&f.isDark(n,Math.floor((e-u)/1))&&(i=" "),u<=e&&e<c&&u<=r+1&&r+1<c&&f.isDark(o,Math.floor((e-u)/1))?i+=" ":i+="\u2588",h+=t<1&&r+1>=c?l[i]:g[i];h+="\n"}return a%2&&t>0?h.substring(0,h.length-a-1)+Array(a+1).join("\u2580"):h.substring(0,h.length-1)}(r);t-=1,r=void 0===r?2*t:r;var e,n,o,i,a=f.getModuleCount()*t+2*r,u=r,c=a-r,g=Array(t+1).join("\u2588\u2588"),l=Array(t+1).join("  "),h="",s="";for(e=0;e<a;e+=1){for(o=Math.floor((e-u)/t),s="",n=0;n<a;n+=1)i=1,u<=n&&n<c&&u<=e&&e<c&&f.isDark(o,Math.floor((n-u)/t))&&(i=0),s+=i?g:l;for(o=0;o<t;o+=1)h+=s+"\n"}return h.substring(0,h.length-1)},f.renderTo2dContext=function(t,r){r=r||2;for(var e=f.getModuleCount(),n=0;n<e;n++)for(var o=0;o<e;o++)t.fillStyle=f.isDark(n,o)?"black":"white",t.fillRect(n*r,o*r,r,r)},f};t.stringToBytes=(t.stringToBytesFuncs={default:function(t){for(var r=[],e=0;e<t.length;e+=1){var n=t.charCodeAt(e);r.push(255&n)}return r}}).default,t.createStringToBytes=function(t,r){var e=function(){for(var e=S(t),n=function(){var t=e.read();if(-1==t)throw"eof";return t},o=0,i={};;){var a=e.read();if(-1==a)break;var u=n(),f=n()<<8|n();i[String.fromCharCode(a<<8|u)]=f,o+=1}if(o!=r)throw o+" != "+r;return i}(),n="?".charCodeAt(0);return function(t){for(var r=[],o=0;o<t.length;o+=1){var i=t.charCodeAt(o);if(i<128)r.push(i);else{var a=e[t.charAt(o)];"number"==typeof a?(255&a)==a?r.push(a):(r.push(a>>>8),r.push(255&a)):r.push(n)}}return r}};var r,e,n,o,i,a=1,u=2,f=4,c=8,g={L:1,M:0,Q:3,H:2},l=0,h=1,s=2,v=3,d=4,w=5,p=6,y=7,B=(r=[[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],[6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],[6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],[6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],[6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],[6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]],e=1335,n=7973,i=function(t){for(var r=0;0!=t;)r+=1,t>>>=1;return r},(o={}).getBCHTypeInfo=function(t){for(var r=t<<10;i(r)-i(e)>=0;)r^=e<<i(r)-i(e);return 21522^(t<<10|r)},o.getBCHTypeNumber=function(t){for(var r=t<<12;i(r)-i(n)>=0;)r^=n<<i(r)-i(n);return t<<12|r},o.getPatternPosition=function(t){return r[t-1]},o.getMaskFunction=function(t){switch(t){case l:return function(t,r){return(t+r)%2==0};case h:return function(t,r){return t%2==0};case s:return function(t,r){return r%3==0};case v:return function(t,r){return(t+r)%3==0};case d:return function(t,r){return(Math.floor(t/2)+Math.floor(r/3))%2==0};case w:return function(t,r){return t*r%2+t*r%3==0};case p:return function(t,r){return(t*r%2+t*r%3)%2==0};case y:return function(t,r){return(t*r%3+(t+r)%2)%2==0};default:throw"bad maskPattern:"+t}},o.getErrorCorrectPolynomial=function(t){for(var r=k([1],0),e=0;e<t;e+=1)r=r.multiply(k([1,C.gexp(e)],0));return r},o.getLengthInBits=function(t,r){if(1<=r&&r<10)switch(t){case a:return 10;case u:return 9;case f:case c:return 8;default:throw"mode:"+t}else if(r<27)switch(t){case a:return 12;case u:return 11;case f:return 16;case c:return 10;default:throw"mode:"+t}else{if(!(r<41))throw"type:"+r;switch(t){case a:return 14;case u:return 13;case f:return 16;case c:return 12;default:throw"mode:"+t}}},o.getLostPoint=function(t){for(var r=t.getModuleCount(),e=0,n=0;n<r;n+=1)for(var o=0;o<r;o+=1){for(var i=0,a=t.isDark(n,o),u=-1;u<=1;u+=1)if(!(n+u<0||r<=n+u))for(var f=-1;f<=1;f+=1)o+f<0||r<=o+f||0==u&&0==f||a==t.isDark(n+u,o+f)&&(i+=1);i>5&&(e+=3+i-5)}for(n=0;n<r-1;n+=1)for(o=0;o<r-1;o+=1){var c=0;t.isDark(n,o)&&(c+=1),t.isDark(n+1,o)&&(c+=1),t.isDark(n,o+1)&&(c+=1),t.isDark(n+1,o+1)&&(c+=1),0!=c&&4!=c||(e+=3)}for(n=0;n<r;n+=1)for(o=0;o<r-6;o+=1)t.isDark(n,o)&&!t.isDark(n,o+1)&&t.isDark(n,o+2)&&t.isDark(n,o+3)&&t.isDark(n,o+4)&&!t.isDark(n,o+5)&&t.isDark(n,o+6)&&(e+=40);for(o=0;o<r;o+=1)for(n=0;n<r-6;n+=1)t.isDark(n,o)&&!t.isDark(n+1,o)&&t.isDark(n+2,o)&&t.isDark(n+3,o)&&t.isDark(n+4,o)&&!t.isDark(n+5,o)&&t.isDark(n+6,o)&&(e+=40);var g=0;for(o=0;o<r;o+=1)for(n=0;n<r;n+=1)t.isDark(n,o)&&(g+=1);return e+=Math.abs(100*g/r/r-50)/5*10},o),C=function(){for(var t=new Array(256),r=new Array(256),e=0;e<8;e+=1)t[e]=1<<e;for(e=8;e<256;e+=1)t[e]=t[e-4]^t[e-5]^t[e-6]^t[e-8];for(e=0;e<255;e+=1)r[t[e]]=e;var n={glog:function(t){if(t<1)throw"glog("+t+")";return r[t]},gexp:function(r){for(;r<0;)r+=255;for(;r>=256;)r-=255;return t[r]}};return n}();function k(t,r){if(void 0===t.length)throw t.length+"/"+r;var e=function(){for(var e=0;e<t.length&&0==t[e];)e+=1;for(var n=new Array(t.length-e+r),o=0;o<t.length-e;o+=1)n[o]=t[o+e];return n}(),n={getAt:function(t){return e[t]},getLength:function(){return e.length},multiply:function(t){for(var r=new Array(n.getLength()+t.getLength()-1),e=0;e<n.getLength();e+=1)for(var o=0;o<t.getLength();o+=1)r[e+o]^=C.gexp(C.glog(n.getAt(e))+C.glog(t.getAt(o)));return k(r,0)},mod:function(t){if(n.getLength()-t.getLength()<0)return n;for(var r=C.glog(n.getAt(0))-C.glog(t.getAt(0)),e=new Array(n.getLength()),o=0;o<n.getLength();o+=1)e[o]=n.getAt(o);for(o=0;o<t.getLength();o+=1)e[o]^=C.gexp(C.glog(t.getAt(o))+r);return k(e,0).mod(t)}};return n}var A=function(){var t=[[1,26,19],[1,26,16],[1,26,13],[1,26,9],[1,44,34],[1,44,28],[1,44,22],[1,44,16],[1,70,55],[1,70,44],[2,35,17],[2,35,13],[1,100,80],[2,50,32],[2,50,24],[4,25,9],[1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12],[2,86,68],[4,43,27],[4,43,19],[4,43,15],[2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14],[2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15],[2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13],[2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16],[4,101,81],[1,80,50,4,81,51],[4,50,22,4,51,23],[3,36,12,8,37,13],[2,116,92,2,117,93],[6,58,36,2,59,37],[4,46,20,6,47,21],[7,42,14,4,43,15],[4,133,107],[8,59,37,1,60,38],[8,44,20,4,45,21],[12,33,11,4,34,12],[3,145,115,1,146,116],[4,64,40,5,65,41],[11,36,16,5,37,17],[11,36,12,5,37,13],[5,109,87,1,110,88],[5,65,41,5,66,42],[5,54,24,7,55,25],[11,36,12,7,37,13],[5,122,98,1,123,99],[7,73,45,3,74,46],[15,43,19,2,44,20],[3,45,15,13,46,16],[1,135,107,5,136,108],[10,74,46,1,75,47],[1,50,22,15,51,23],[2,42,14,17,43,15],[5,150,120,1,151,121],[9,69,43,4,70,44],[17,50,22,1,51,23],[2,42,14,19,43,15],[3,141,113,4,142,114],[3,70,44,11,71,45],[17,47,21,4,48,22],[9,39,13,16,40,14],[3,135,107,5,136,108],[3,67,41,13,68,42],[15,54,24,5,55,25],[15,43,15,10,44,16],[4,144,116,4,145,117],[17,68,42],[17,50,22,6,51,23],[19,46,16,6,47,17],[2,139,111,7,140,112],[17,74,46],[7,54,24,16,55,25],[34,37,13],[4,151,121,5,152,122],[4,75,47,14,76,48],[11,54,24,14,55,25],[16,45,15,14,46,16],[6,147,117,4,148,118],[6,73,45,14,74,46],[11,54,24,16,55,25],[30,46,16,2,47,17],[8,132,106,4,133,107],[8,75,47,13,76,48],[7,54,24,22,55,25],[22,45,15,13,46,16],[10,142,114,2,143,115],[19,74,46,4,75,47],[28,50,22,6,51,23],[33,46,16,4,47,17],[8,152,122,4,153,123],[22,73,45,3,74,46],[8,53,23,26,54,24],[12,45,15,28,46,16],[3,147,117,10,148,118],[3,73,45,23,74,46],[4,54,24,31,55,25],[11,45,15,31,46,16],[7,146,116,7,147,117],[21,73,45,7,74,46],[1,53,23,37,54,24],[19,45,15,26,46,16],[5,145,115,10,146,116],[19,75,47,10,76,48],[15,54,24,25,55,25],[23,45,15,25,46,16],[13,145,115,3,146,116],[2,74,46,29,75,47],[42,54,24,1,55,25],[23,45,15,28,46,16],[17,145,115],[10,74,46,23,75,47],[10,54,24,35,55,25],[19,45,15,35,46,16],[17,145,115,1,146,116],[14,74,46,21,75,47],[29,54,24,19,55,25],[11,45,15,46,46,16],[13,145,115,6,146,116],[14,74,46,23,75,47],[44,54,24,7,55,25],[59,46,16,1,47,17],[12,151,121,7,152,122],[12,75,47,26,76,48],[39,54,24,14,55,25],[22,45,15,41,46,16],[6,151,121,14,152,122],[6,75,47,34,76,48],[46,54,24,10,55,25],[2,45,15,64,46,16],[17,152,122,4,153,123],[29,74,46,14,75,47],[49,54,24,10,55,25],[24,45,15,46,46,16],[4,152,122,18,153,123],[13,74,46,32,75,47],[48,54,24,14,55,25],[42,45,15,32,46,16],[20,147,117,4,148,118],[40,75,47,7,76,48],[43,54,24,22,55,25],[10,45,15,67,46,16],[19,148,118,6,149,119],[18,75,47,31,76,48],[34,54,24,34,55,25],[20,45,15,61,46,16]],r=function(t,r){var e={};return e.totalCount=t,e.dataCount=r,e},e={};return e.getRSBlocks=function(e,n){var o=function(r,e){switch(e){case g.L:return t[4*(r-1)+0];case g.M:return t[4*(r-1)+1];case g.Q:return t[4*(r-1)+2];case g.H:return t[4*(r-1)+3];default:return}}(e,n);if(void 0===o)throw"bad rs block @ typeNumber:"+e+"/errorCorrectionLevel:"+n;for(var i=o.length/3,a=[],u=0;u<i;u+=1)for(var f=o[3*u+0],c=o[3*u+1],l=o[3*u+2],h=0;h<f;h+=1)a.push(r(c,l));return a},e}(),b=function(){var t=[],r=0,e={getBuffer:function(){return t},getAt:function(r){var e=Math.floor(r/8);return 1==(t[e]>>>7-r%8&1)},put:function(t,r){for(var n=0;n<r;n+=1)e.putBit(1==(t>>>r-n-1&1))},getLengthInBits:function(){return r},putBit:function(e){var n=Math.floor(r/8);t.length<=n&&t.push(0),e&&(t[n]|=128>>>r%8),r+=1}};return e},M=function(t){var r=a,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+2<r.length;)t.put(o(r.substring(n,n+3)),10),n+=3;n<r.length&&(r.length-n==1?t.put(o(r.substring(n,n+1)),4):r.length-n==2&&t.put(o(r.substring(n,n+2)),7))}},o=function(t){for(var r=0,e=0;e<t.length;e+=1)r=10*r+i(t.charAt(e));return r},i=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);throw"illegal char :"+t};return n},x=function(t){var r=u,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+1<r.length;)t.put(45*o(r.charAt(n))+o(r.charAt(n+1)),11),n+=2;n<r.length&&t.put(o(r.charAt(n)),6)}},o=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);if("A"<=t&&t<="Z")return t.charCodeAt(0)-"A".charCodeAt(0)+10;switch(t){case" ":return 36;case"$":return 37;case"%":return 38;case"*":return 39;case"+":return 40;case"-":return 41;case".":return 42;case"/":return 43;case":":return 44;default:throw"illegal char :"+t}};return n},m=function(r){var e=f,n=t.stringToBytes(r),o={getMode:function(){return e},getLength:function(t){return n.length},write:function(t){for(var r=0;r<n.length;r+=1)t.put(n[r],8)}};return o},L=function(r){var e=c,n=t.stringToBytesFuncs.SJIS;if(!n)throw"sjis not supported.";!function(){var t=n("\u53cb");if(2!=t.length||38726!=(t[0]<<8|t[1]))throw"sjis not supported."}();var o=n(r),i={getMode:function(){return e},getLength:function(t){return~~(o.length/2)},write:function(t){for(var r=o,e=0;e+1<r.length;){var n=(255&r[e])<<8|255&r[e+1];if(33088<=n&&n<=40956)n-=33088;else{if(!(57408<=n&&n<=60351))throw"illegal char at "+(e+1)+"/"+n;n-=49472}n=192*(n>>>8&255)+(255&n),t.put(n,13),e+=2}if(e<r.length)throw"illegal char at "+(e+1)}};return i},D=function(){var t=[],r={writeByte:function(r){t.push(255&r)},writeShort:function(t){r.writeByte(t),r.writeByte(t>>>8)},writeBytes:function(t,e,n){e=e||0,n=n||t.length;for(var o=0;o<n;o+=1)r.writeByte(t[o+e])},writeString:function(t){for(var e=0;e<t.length;e+=1)r.writeByte(t.charCodeAt(e))},toByteArray:function(){return t},toString:function(){var r="";r+="[";for(var e=0;e<t.length;e+=1)e>0&&(r+=","),r+=t[e];return r+="]"}};return r},S=function(t){var r=t,e=0,n=0,o=0,i={read:function(){for(;o<8;){if(e>=r.length){if(0==o)return-1;throw"unexpected end of file./"+o}var t=r.charAt(e);if(e+=1,"="==t)return o=0,-1;t.match(/^\s$/)||(n=n<<6|a(t.charCodeAt(0)),o+=6)}var i=n>>>o-8&255;return o-=8,i}},a=function(t){if(65<=t&&t<=90)return t-65;if(97<=t&&t<=122)return t-97+26;if(48<=t&&t<=57)return t-48+52;if(43==t)return 62;if(47==t)return 63;throw"c:"+t};return i},I=function(t,r,e){for(var n=function(t,r){var e=t,n=r,o=new Array(t*r),i={setPixel:function(t,r,n){o[r*e+t]=n},write:function(t){t.writeString("GIF87a"),t.writeShort(e),t.writeShort(n),t.writeByte(128),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(255),t.writeByte(255),t.writeByte(255),t.writeString(","),t.writeShort(0),t.writeShort(0),t.writeShort(e),t.writeShort(n),t.writeByte(0);var r=a(2);t.writeByte(2);for(var o=0;r.length-o>255;)t.writeByte(255),t.writeBytes(r,o,255),o+=255;t.writeByte(r.length-o),t.writeBytes(r,o,r.length-o),t.writeByte(0),t.writeString(";")}},a=function(t){for(var r=1<<t,e=1+(1<<t),n=t+1,i=u(),a=0;a<r;a+=1)i.add(String.fromCharCode(a));i.add(String.fromCharCode(r)),i.add(String.fromCharCode(e));var f,c,g,l=D(),h=(f=l,c=0,g=0,{write:function(t,r){if(t>>>r!=0)throw"length over";for(;c+r>=8;)f.writeByte(255&(t<<c|g)),r-=8-c,t>>>=8-c,g=0,c=0;g|=t<<c,c+=r},flush:function(){c>0&&f.writeByte(g)}});h.write(r,n);var s=0,v=String.fromCharCode(o[s]);for(s+=1;s<o.length;){var d=String.fromCharCode(o[s]);s+=1,i.contains(v+d)?v+=d:(h.write(i.indexOf(v),n),i.size()<4095&&(i.size()==1<<n&&(n+=1),i.add(v+d)),v=d)}return h.write(i.indexOf(v),n),h.write(e,n),h.flush(),l.toByteArray()},u=function(){var t={},r=0,e={add:function(n){if(e.contains(n))throw"dup key:"+n;t[n]=r,r+=1},size:function(){return r},indexOf:function(r){return t[r]},contains:function(r){return void 0!==t[r]}};return e};return i}(t,r),o=0;o<r;o+=1)for(var i=0;i<t;i+=1)n.setPixel(i,o,e(i,o));var a=D();n.write(a);for(var u=function(){var t=0,r=0,e=0,n="",o={},i=function(t){n+=String.fromCharCode(a(63&t))},a=function(t){if(t<0);else{if(t<26)return 65+t;if(t<52)return t-26+97;if(t<62)return t-52+48;if(62==t)return 43;if(63==t)return 47}throw"n:"+t};return o.writeByte=function(n){for(t=t<<8|255&n,r+=8,e+=1;r>=6;)i(t>>>r-6),r-=6},o.flush=function(){if(r>0&&(i(t<<6-r),t=0,r=0),e%3!=0)for(var o=3-e%3,a=0;a<o;a+=1)n+="="},o.toString=function(){return n},o}(),f=a.toByteArray(),c=0;c<f.length;c+=1)u.writeByte(f[c]);return u.flush(),"data:image/gif;base64,"+u};return t}();qrcode.stringToBytesFuncs["UTF-8"]=function(t){return function(t){for(var r=[],e=0;e<t.length;e++){var n=t.charCodeAt(e);n<128?r.push(n):n<2048?r.push(192|n>>6,128|63&n):n<55296||n>=57344?r.push(224|n>>12,128|n>>6&63,128|63&n):(e++,n=65536+((1023&n)<<10|1023&t.charCodeAt(e)),r.push(240|n>>18,128|n>>12&63,128|n>>6&63,128|63&n))}return r}(t)},function(t){"function"==typeof define&&define.amd?define([],t):"object"==typeof exports&&(module.exports=t())}(function(){return qrcode});
@@ -300,6 +282,7 @@ const URL_DO_CARDAPIO = URL_BASE + "saas-cardapio";
 const URL_DO_PEDIDO = URL_BASE + "saas-pedido";
 const URL_DA_SESSAO = URL_BASE + "saas-abrir";
 const URL_DO_PIX_MP = URL_BASE + "saas-pix-mp";
+const GOOGLE_MAPS_KEY = "AIzaSyBICMTifwPZpYmjQ-a94zepD4oGEmPF8bI"; // chave do projeto Lamenu (restrita a cardapio.automatikai.cloud)
 // =======================================
 
 const $ = id => document.getElementById(id);
@@ -723,8 +706,7 @@ function abrirPainel(){
     const rEnt = document.querySelector('input[name="p-tipo"][value="entrega"]');
     const rRet = document.querySelector('input[name="p-tipo"][value="retirada"]');
     const km = freteKm();
-    $("l-bairro-sel").hidden = km; $("bloco-km").hidden = !km; $("l-end").hidden = km;
-    if (km && CLIENTE.lat === null) $("p-end").value = "";
+    $("l-bairro-sel").hidden = km; $("bloco-km").hidden = !km;
     const entregaOk = km ? (DELIVERY.frete.lat != null && DELIVERY.frete.faixas.length > 0) : DELIVERY.bairros.length > 0;
     if (!entregaOk){ rEnt.disabled = true; rRet.checked = true; }
     try{ if (km && !$("p-bairro-txt").value) $("p-bairro-txt").value = localStorage.getItem("bairro") || ""; }catch(e){}
@@ -748,20 +730,33 @@ function tipoAtual(){
 }
 // ---- Entrega por distancia: o celular calcula para mostrar; o servidor confere de novo ----
 const CLIENTE = {lat: null, lng: null, km: null, taxa: null, fonte: ""};
-// OpenStreetMap: se recusar (muita gente ao mesmo tempo), tenta de novo sozinho antes de desistir
-async function buscaOSM(url){
-  let erro;
-  for (let i = 0; i < 3; i++){
-    if (i) await new Promise(ok => setTimeout(ok, 1200 * i + Math.random() * 600));
-    try{
-      const r = await fetch(url);
-      if (r.ok) return await r.json();
-      erro = new Error("HTTP " + r.status);
-      if (r.status !== 429 && r.status < 500) break;
-    }catch(e){ erro = e; }
-  }
-  throw erro || new Error("falha");
+// Google Maps: carregado so quando o cliente abre a entrega por distancia (nao gasta nada em quem so olha o cardapio)
+let G = null, gCarregando = null;
+function carregarGoogle(){
+  if (G) return Promise.resolve(G);
+  if (gCarregando) return gCarregando;
+  gCarregando = new Promise((ok, erro) => {
+    window.__gmapsOk = async () => {
+      try{
+        const [m, geo, pl] = await Promise.all(["maps", "geocoding", "places"].map(n => google.maps.importLibrary(n)));
+        G = {Map: m.Map, Geocoder: geo.Geocoder, Sug: pl.AutocompleteSuggestion, Token: pl.AutocompleteSessionToken};
+        ok(G);
+      }catch(e){ gCarregando = null; erro(e); }
+    };
+    const sc = document.createElement("script");
+    sc.src = "https://maps.googleapis.com/maps/api/js?key=" + encodeURIComponent(GOOGLE_MAPS_KEY) + "&language=pt-BR&region=BR&loading=async&callback=__gmapsOk";
+    sc.async = true;
+    sc.onerror = () => { gCarregando = null; erro(new Error("google")); };
+    document.head.append(sc);
+  });
+  return gCarregando;
 }
+// rua, numero e bairro (serve para o Geocoder e para o Places)
+function partes(comps){
+  const pega = t => { const c = (comps || []).find(x => (x.types || []).includes(t)); return c ? (c.long_name || c.longText || "") : ""; };
+  return {rua: pega("route"), num: pega("street_number"), bairro: pega("sublocality_level_1") || pega("sublocality") || pega("neighborhood")};
+}
+const exato = r => r && (r.types || []).some(t => t === "street_address" || t === "premise" || t === "subpremise");
 function freteKm(){ return DELIVERY.frete && DELIVERY.frete.modo === "km"; }
 function distKm(aLat, aLng, bLat, bLng){
   const R = 6371, rad = x => x * Math.PI / 180;
@@ -780,180 +775,138 @@ function aplicarLocal(lat, lng, fonte){
   if (CLIENTE.taxa === null){ p.style.color = "var(--erro, #c0392b)"; p.textContent = "Dist\u00e2ncia: " + kmTxt + ". Fora da \u00e1rea de entrega. Voc\u00ea pode escolher Retirada."; }
   else { p.style.color = ""; p.textContent = "Dist\u00e2ncia: " + kmTxt + " \u00b7 Entrega: " + reais(CLIENTE.taxa); }
   atualizarDeliv();
+  if (fonte !== "mapa") mostrarMapa(lat, lng);
 }
-function limparLocal(){ CLIENTE.lat = CLIENTE.lng = CLIENTE.km = CLIENTE.taxa = null; CLIENTE.fonte = ""; }
-// Depois do GPS: descobre o endereco daquele ponto e coloca nos campos para o cliente conferir
-async function enderecoDoPonto(lat, lng){
+function limparLocal(){ CLIENTE.lat = CLIENTE.lng = CLIENTE.km = CLIENTE.taxa = null; CLIENTE.fonte = ""; $("p-mapa-box").hidden = true; }
+// Mapa pequeno: o alfinete fica no meio e o cliente arrasta o mapa ate a casa dele
+let MAPA = null, mapaMexeu = false;
+async function mostrarMapa(lat, lng){
+  try{
+    const g = await carregarGoogle();
+    $("p-mapa-box").hidden = false;
+    const pos = {lat, lng};
+    if (!MAPA){
+      MAPA = new g.Map($("p-mapa"), {center: pos, zoom: 17, disableDefaultUI: true, zoomControl: true, gestureHandling: "greedy", clickableIcons: false});
+      MAPA.addListener("dragstart", () => { mapaMexeu = true; });
+      MAPA.addListener("idle", () => {
+        if (!mapaMexeu) return;
+        mapaMexeu = false;
+        const c = MAPA.getCenter();
+        aplicarLocal(c.lat(), c.lng(), "mapa");
+        enderecoDoPonto(c.lat(), c.lng(), true);
+      });
+    } else { MAPA.setCenter(pos); MAPA.setZoom(17); }
+  }catch(e){}
+}
+// Depois do GPS (ou de arrastar o mapa): descobre o endereco daquele ponto e coloca nos campos para o cliente conferir
+async function enderecoDoPonto(lat, lng, doMapa){
   const caixa = $("p-end-gps");
   caixa.hidden = false; caixa.textContent = "Procurando o endere\u00e7o deste local\u2026";
   try{
-    const a = await buscaOSM("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&lat=" + lat + "&lon=" + lng);
-    const ad = (a && a.address) || {};
-    const rua = ad.road || ad.pedestrian || ad.residential || ad.footway || "";
-    const num = ad.house_number || "";
-    const bai = ad.suburb || ad.neighbourhood || ad.quarter || ad.city_district || "";
-    if (!rua){ caixa.textContent = "N\u00e3o achamos o nome da rua deste local. Digite o endere\u00e7o acima."; return; }
-    const endTxt = rua + (num ? ", " + num : "");
-    if (!limpa($("p-end").value)) $("p-end").value = endTxt;
-    if (bai && !limpa($("p-bairro-txt").value)) $("p-bairro-txt").value = bai;
-    caixa.textContent = "Endere\u00e7o encontrado: " + endTxt + (bai ? " \u2013 " + bai : "") + ". Confira e corrija acima se precisar" + (num ? "" : " (coloque o n\u00famero da casa)") + ". A taxa continua pela sua localiza\u00e7\u00e3o.";
+    const g = await carregarGoogle();
+    const {results} = await new g.Geocoder().geocode({location: {lat, lng}});
+    const r = (results || []).find(exato) || (results || [])[0];
+    const pt = partes(r && r.address_components);
+    if (!pt.rua){ caixa.textContent = "N\u00e3o achamos o nome da rua deste local. Digite o endere\u00e7o acima."; return; }
+    const endTxt = pt.rua + (pt.num ? ", " + pt.num : "");
+    const atual = limpa($("p-end").value);
+    // so troca o que o cliente digitou se ele mudou de rua arrastando o mapa
+    if (!atual || (doMapa && semAcento(atual).indexOf(semAcento(pt.rua)) !== 0)) $("p-end").value = endTxt;
+    if (pt.bairro && (doMapa || !limpa($("p-bairro-txt").value))) $("p-bairro-txt").value = pt.bairro;
+    caixa.textContent = "Endere\u00e7o encontrado: " + endTxt + (pt.bairro ? " \u2013 " + pt.bairro : "") + ". Confira e corrija acima se precisar" + (pt.num ? "" : " (coloque o n\u00famero da casa)") + ". A taxa segue o alfinete do mapa.";
   }catch(e){
     caixa.textContent = "N\u00e3o conseguimos ler o endere\u00e7o deste local agora. Confira o endere\u00e7o acima.";
   }
 }
-// ---- Mapa para o cliente marcar onde esta (GPS + ajuste arrastando o mapa) ----
-let MAPA = null, LEAFLET = null;
-function carregarLeaflet(){
-  if (LEAFLET) return LEAFLET;
-  LEAFLET = new Promise((ok, erro) => {
-    const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"; document.head.append(css);
-    const js = document.createElement("script"); js.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
-    js.onload = () => ok(window.L); js.onerror = () => { LEAFLET = null; erro(new Error("mapa")); };
-    document.head.append(js);
-  });
-  return LEAFLET;
-}
-function infoMapa(){
-  if (!MAPA) return;
-  const c = MAPA.getCenter(), f = DELIVERY.frete;
-  const km = distKm(Number(f.lat), Number(f.lng), c.lat, c.lng);
-  const fx = f.faixas.map(x => ({ate: Number(x.ate), taxa: Number(x.taxa)})).sort((a, b) => a.ate - b.ate).find(x => km <= x.ate);
-  const el = $("mapa-info");
-  el.style.color = fx ? "" : "var(--erro, #c0392b)";
-  el.textContent = String(km).replace(".", ",") + " km \xb7 " + (fx ? "Entrega " + reais(fx.taxa) : "fora da \xe1rea de entrega");
-  M_END.area = !!fx;
-  validarMapa();
-}
-// ---- Endereco dentro do mapa: rua e bairro vem do ponto do pino; o cliente so digita o numero ----
-let REV_ID = 0, REV_T = null;
-const M_END = {rua: "", bairro: "", ok: false, area: false, livre: false};
-function tipoEnd(){ const r = document.querySelector('input[name="m-tipo"]:checked'); return r ? r.value : "casa"; }
-function validarMapa(){
-  const num = $("m-num").value.trim(), apto = $("m-apto").value.trim();
-  const numOk = /\d/.test(num);
-  const aptoOk = tipoEnd() !== "apto" || apto.length > 0;
-  const rua = M_END.livre ? $("m-rua").value.trim() : M_END.rua;
-  $("mapa-ok").disabled = !(M_END.area && rua.length >= 3 && numOk && aptoOk);
-  const falta = !M_END.area ? "" : (rua.length < 3 ? "Aguarde a rua aparecer." : (!numOk ? "Digite o n\xfamero." : (!aptoOk ? "Digite o apartamento." : "")));
-  $("m-falta").textContent = falta;
-}
-function lerRuaDoPino(){
-  clearTimeout(REV_T);
-  if (!MAPA) return;
-  M_END.rua = ""; M_END.bairro = ""; M_END.livre = false;
-  $("m-rua").value = ""; $("m-rua").readOnly = true; $("m-rua").placeholder = "procurando\u2026";
-  $("m-bairro").value = ""; $("m-bairro").readOnly = true; $("m-bairro").placeholder = "procurando\u2026";
-  validarMapa();
-  REV_T = setTimeout(async () => {
-    const id = ++REV_ID, c = MAPA.getCenter();
-    try{
-      const a = await buscaOSM("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&lat=" + c.lat + "&lon=" + c.lng);
-      if (id !== REV_ID) return;
-      const ad = (a && a.address) || {};
-      M_END.rua = ad.road || ad.pedestrian || ad.residential || ad.footway || "";
-      M_END.bairro = ad.suburb || ad.neighbourhood || ad.quarter || ad.city_district || "";
-    }catch(e){ if (id !== REV_ID) return; }
-    $("m-rua").value = M_END.rua; $("m-bairro").value = M_END.bairro;
-    $("m-rua").placeholder = ""; $("m-bairro").placeholder = "";
-    if (!M_END.rua){
-      // o mapa nao tem o nome desta rua: deixa o cliente digitar
-      M_END.livre = true; $("m-rua").readOnly = false; $("m-bairro").readOnly = false;
-      $("m-rua").placeholder = "Digite o nome da rua"; $("m-bairro").placeholder = "Digite o bairro";
-    }
-    validarMapa();
-  }, 700);
-}
-
-async function abrirMapa(){
-  const dlg = $("mapa-dlg"), f = DELIVERY.frete;
-  $("mapa-dica").textContent = "Pegando a sua localiza\xe7\xe3o\u2026";
-  $("mapa-info").textContent = "";
-  dlg.showModal();
-  let L;
-  try{ L = await carregarLeaflet(); }catch(e){ $("mapa-dica").textContent = "N\xe3o foi poss\xedvel abrir o mapa agora. Tente de novo."; return; }
-  const inicio = CLIENTE.lat !== null ? [CLIENTE.lat, CLIENTE.lng] : [Number(f.lat), Number(f.lng)];
-  if (!MAPA){
-    MAPA = L.map("mapa", {zoomControl: true, attributionControl: true}).setView(inicio, CLIENTE.lat !== null ? 18 : 15);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom: 19, attribution: "\xa9 OpenStreetMap"}).addTo(MAPA);
-    MAPA.on("move", infoMapa);
-    MAPA.on("moveend", lerRuaDoPino);
-  } else {
-    MAPA.setView(inicio, CLIENTE.lat !== null ? 18 : 15);
-  }
-  setTimeout(() => { MAPA.invalidateSize(); infoMapa(); lerRuaDoPino(); }, 50);
-  if (CLIENTE.lat !== null){ $("mapa-dica").textContent = "Arraste o mapa para deixar o pino em cima da sua casa."; return; }
-  if (!navigator.geolocation){ $("mapa-dica").textContent = "Arraste o mapa at\xe9 a sua casa e deixe o pino em cima dela."; return; }
-  navigator.geolocation.getCurrentPosition(pos => {
-    MAPA.setView([pos.coords.latitude, pos.coords.longitude], 18);
-    $("mapa-dica").textContent = "Este \xe9 o seu local agora. Se precisar, arraste o mapa para deixar o pino em cima da sua casa.";
-  }, () => {
-    $("mapa-dica").textContent = "N\xe3o conseguimos a sua localiza\xe7\xe3o. Arraste o mapa at\xe9 a sua casa e deixe o pino em cima dela.";
-  }, {enableHighAccuracy: true, timeout: 15000, maximumAge: 30000});
-}
-$("p-gps").addEventListener("click", abrirMapa);
-$("mapa-cancelar").addEventListener("click", () => $("mapa-dlg").close());
-$("mapa-ok").addEventListener("click", () => {
-  const c = MAPA.getCenter();
-  const rua = M_END.livre ? limpa($("m-rua").value) : M_END.rua;
-  const bairro = M_END.livre ? limpa($("m-bairro").value) : M_END.bairro;
-  const num = limpa($("m-num").value), apto = limpa($("m-apto").value);
-  const end = rua + ", " + num + (tipoEnd() === "apto" ? " - Apto " + apto : "");
-  $("mapa-dlg").close();
-  $("p-end").value = end; $("p-bairro-txt").value = bairro;
-  aplicarLocal(c.lat, c.lng, "gps");
-  $("p-end-gps").hidden = false;
-  $("p-end-gps").textContent = "Entregar em: " + end + (bairro ? " \u2013 " + bairro : "");
-  $("p-gps").textContent = "\ud83d\udccd Alterar localiza\xe7\xe3o";
+$("p-gps").addEventListener("click", () => {
+  const p = $("p-km"); p.style.color = "";
+  if (!navigator.geolocation){ p.textContent = "Este aparelho n\u00e3o informa a localiza\u00e7\u00e3o. Use Calcular pelo endere\u00e7o."; return; }
+  p.textContent = "Pegando a sua localiza\u00e7\u00e3o\u2026";
+  navigator.geolocation.getCurrentPosition(pos => { aplicarLocal(pos.coords.latitude, pos.coords.longitude, "gps"); enderecoDoPonto(pos.coords.latitude, pos.coords.longitude); },
+    () => { p.textContent = "N\u00e3o foi poss\u00edvel pegar a localiza\u00e7\u00e3o. Libere o acesso ou use Calcular pelo endere\u00e7o."; },
+    {enableHighAccuracy: true, timeout: 15000, maximumAge: 60000});
 });
-document.querySelectorAll('input[name="m-tipo"]').forEach(r => r.addEventListener("change", () => { $("l-m-apto").hidden = tipoEnd() !== "apto"; validarMapa(); }));
-["m-num", "m-apto", "m-rua", "m-bairro"].forEach(id => $(id).addEventListener("input", validarMapa));
-
-// Calcular pelo endereco: o mapa nem sempre tem o numero da casa, e ruas longas aparecem em varios
-// trechos (um por bairro). Por isso usamos o bairro para escolher o trecho certo, ou perguntamos ao cliente.
 const semAcento = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
-function bairroDe(x){ const a = x.address || {}; return a.suburb || a.neighbourhood || a.quarter || a.city_district || a.residential || ""; }
-function escolherTrecho(lista){
-  const box = $("p-opcoes"); box.replaceChildren(); box.hidden = false;
-  const t = document.createElement("p"); t.style.margin = "8px 0 4px"; t.style.fontSize = ".9rem";
-  t.textContent = "Essa rua passa por mais de um bairro. Em qual voc\xea est\xe1?"; box.append(t);
-  for (const x of lista){
-    const b = document.createElement("button"); b.type = "button"; b.style.marginRight = "6px";
-    b.textContent = bairroDe(x) || "Sem nome de bairro";
-    b.addEventListener("click", () => {
-      box.hidden = true;
-      if (bairroDe(x)) $("p-bairro-txt").value = bairroDe(x);
-      aplicarLocal(Number(x.lat), Number(x.lon), "endereco");
-    });
-    box.append(b);
-  }
-}
+// Calcular pelo endereco: o Google acha a casa; se achar so a rua, o cliente ajusta o alfinete no mapa
 $("p-calc").addEventListener("click", async () => {
   const p = $("p-km"), f = DELIVERY.frete; p.style.color = "";
   const end = limpa($("p-end").value), bai = limpa($("p-bairro-txt").value);
   if (end.length < 5){ p.textContent = "Digite o endere\xe7o (rua e n\xfamero) primeiro."; return; }
-  $("p-opcoes").hidden = true;
+  $("p-opcoes").hidden = true; $("p-sug").hidden = true;
   p.textContent = "Calculando\u2026";
   const lat = Number(f.lat), lng = Number(f.lng), d = 0.35;
-  const url = "https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=10&countrycodes=br&bounded=1&viewbox=" +
-    (lng - d) + "," + (lat + d) + "," + (lng + d) + "," + (lat - d) + "&q=" + encodeURIComponent(end);
   try{
-    const a = await buscaOSM(url);
-    if (!Array.isArray(a) || !a.length){ p.textContent = "N\xe3o achamos esse endere\xe7o. Confira a rua, ou use a sua localiza\xe7\xe3o."; return; }
-    $("p-end-gps").hidden = true;
-    const casa = a.find(x => x.address && x.address.house_number);
-    if (casa){ aplicarLocal(Number(casa.lat), Number(casa.lon), "endereco"); return; }
-    const vistos = new Set(), trechos = [];
-    for (const x of a){ const k = semAcento(bairroDe(x)); if (!vistos.has(k)){ vistos.add(k); trechos.push(x); } }
-    if (bai){
-      const alvo = semAcento(bai);
-      const certo = trechos.find(x => { const b = semAcento(bairroDe(x)); return b && (b.includes(alvo) || alvo.includes(b)); });
-      if (certo){ aplicarLocal(Number(certo.lat), Number(certo.lon), "endereco"); return; }
-    }
-    if (trechos.length === 1){ aplicarLocal(Number(trechos[0].lat), Number(trechos[0].lon), "endereco"); return; }
-    p.textContent = bai ? "N\xe3o achamos essa rua no bairro " + bai + ". Escolha abaixo, ou use a sua localiza\xe7\xe3o." : "Escolha o seu bairro abaixo, ou use a sua localiza\xe7\xe3o (mais preciso).";
-    escolherTrecho(trechos.slice(0, 8));
-  }catch(e){ p.textContent = "N\xe3o foi poss\xedvel calcular agora. Use a sua localiza\xe7\xe3o."; }
+    const g = await carregarGoogle();
+    const {results} = await new g.Geocoder().geocode({address: end + (bai ? ", " + bai : ""), bounds: {south: lat - d, west: lng - d, north: lat + d, east: lng + d}, region: "br", componentRestrictions: {country: "BR"}});
+    const perto = (results || []).filter(x => { const l = x.geometry.location; return distKm(lat, lng, l.lat(), l.lng()) <= 60; });
+    if (!perto.length){ p.textContent = "N\xe3o achamos esse endere\xe7o. Confira a rua, ou use a sua localiza\xe7\xe3o."; return; }
+    const r = perto.find(exato) || perto[0];
+    const pt = partes(r.address_components);
+    if (pt.bairro && !bai) $("p-bairro-txt").value = pt.bairro;
+    const l = r.geometry.location;
+    aplicarLocal(l.lat(), l.lng(), "endereco");
+    const caixa = $("p-end-gps");
+    caixa.hidden = false;
+    caixa.textContent = exato(r) ? "Confira no mapa se o alfinete est\xe1 na sua casa." : "Achamos a rua, mas n\xe3o o n\xfamero exato. Arraste o mapa at\xe9 a sua casa.";
+  }catch(e){
+    p.textContent = (e && e.code === "ZERO_RESULTS") ? "N\xe3o achamos esse endere\xe7o. Confira a rua, ou use a sua localiza\xe7\xe3o." : "N\xe3o foi poss\xedvel calcular agora. Use a sua localiza\xe7\xe3o.";
+  }
 });
+// Sugestoes de endereco enquanto o cliente digita (Places API New)
+let sugToken = null, sugTimer = null, sugSeq = 0;
+$("p-end").addEventListener("input", () => {
+  if (!freteKm() || tipoAtual() !== "entrega") return;
+  clearTimeout(sugTimer);
+  const q = limpa($("p-end").value);
+  if (q.length < 4){ $("p-sug").hidden = true; return; }
+  sugTimer = setTimeout(() => sugerir(q), 350);
+});
+async function sugerir(q){
+  const seq = ++sugSeq, f = DELIVERY.frete;
+  try{
+    const g = await carregarGoogle();
+    if (!sugToken) sugToken = new g.Token();
+    const {suggestions} = await g.Sug.fetchAutocompleteSuggestions({
+      input: q, sessionToken: sugToken, language: "pt-BR", region: "br", includedRegionCodes: ["br"],
+      locationBias: {center: {lat: Number(f.lat), lng: Number(f.lng)}, radius: 30000}
+    });
+    if (seq !== sugSeq) return;
+    desenharSug(suggestions || []);
+  }catch(e){ $("p-sug").hidden = true; }
+}
+function desenharSug(lista){
+  const ul = $("p-sug"); ul.replaceChildren();
+  const preds = lista.map(x => x.placePrediction).filter(Boolean).slice(0, 5);
+  if (!preds.length){ ul.hidden = true; return; }
+  for (const pp of preds){
+    const li = document.createElement("li"); li.setAttribute("role", "option");
+    li.textContent = pp.mainText ? pp.mainText.text : pp.text.text;
+    if (pp.secondaryText){ const sm = document.createElement("small"); sm.textContent = pp.secondaryText.text; li.append(sm); }
+    li.addEventListener("click", () => escolherSug(pp));
+    ul.append(li);
+  }
+  const gm = document.createElement("li"); gm.className = "gm"; gm.textContent = "Google Maps"; ul.append(gm);
+  ul.hidden = false;
+}
+async function escolherSug(pp){
+  $("p-sug").hidden = true;
+  const p = $("p-km"); p.style.color = ""; p.textContent = "Calculando\u2026";
+  const digitado = limpa($("p-end").value);
+  try{
+    const place = pp.toPlace();
+    await place.fetchFields({fields: ["location", "addressComponents"]});
+    sugToken = null; // fecha a sessao de busca (cobranca por sessao)
+    const pt = partes(place.addressComponents);
+    const numDig = (digitado.match(/\b\d{1,5}\b/) || [""])[0];
+    const num = pt.num || numDig;
+    $("p-end").value = pt.rua ? pt.rua + (num ? ", " + num : "") : (pp.mainText ? pp.mainText.text : digitado);
+    if (pt.bairro) $("p-bairro-txt").value = pt.bairro;
+    aplicarLocal(place.location.lat(), place.location.lng(), "sugestao");
+    const caixa = $("p-end-gps"); caixa.hidden = false;
+    caixa.textContent = pt.num ? "Confira no mapa se o alfinete est\xe1 na sua casa." : (num ? "Confira o n\xfamero e arraste o mapa at\xe9 a sua casa." : "Coloque o n\xfamero da casa no endere\xe7o e arraste o mapa at\xe9 a sua casa.");
+  }catch(e){ p.textContent = "N\xe3o foi poss\xedvel usar esse endere\xe7o. Toque em Calcular pelo endere\xe7o."; }
+}
+document.addEventListener("click", e => { if (!e.target.closest("#p-sug, #p-end")) $("p-sug").hidden = true; });
 $("p-bairro-txt").addEventListener("input", () => { if (CLIENTE.lat !== null && freteKm() && CLIENTE.fonte === "endereco"){ limparLocal(); $("p-opcoes").hidden = true; $("p-km").style.color = ""; $("p-km").textContent = "Bairro mudou: calcule a entrega de novo."; atualizarDeliv(); } });
 $("p-end").addEventListener("input", () => { if (CLIENTE.lat !== null && freteKm() && CLIENTE.fonte === "endereco"){ limparLocal(); $("p-km").style.color = ""; $("p-km").textContent = "Endere\u00e7o mudou: calcule a entrega de novo."; atualizarDeliv(); } });
 
