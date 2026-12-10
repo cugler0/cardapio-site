@@ -245,7 +245,6 @@ footer.legal{margin-top:18px;text-align:center;font-size:.8rem;color:var(--muted
   <p class="meta">O seu pedido vai ser entregue em:</p>
   <p id="cf-end" style="font-size:1.15rem;font-weight:700;margin:6px 0 2px;color:var(--ink)"></p>
   <p id="cf-bai" class="meta"></p>
-  <p id="cf-taxa" class="meta"></p>
   <button class="cheio" id="cf-ok" type="button" style="margin-top:14px">Est&#225; certo, enviar pedido</button>
   <button id="cf-corrigir" type="button" style="width:100%;margin-top:10px">Corrigir o endere&#231;o</button>
 </dialog>
@@ -1044,8 +1043,6 @@ function confirmarEndereco(endereco, bairro){
     const d = $("conf");
     $("cf-end").textContent = endereco;
     $("cf-bai").textContent = bairro ? "Bairro: " + bairro : ""; $("cf-bai").hidden = !bairro;
-    const taxa = taxaAtual();
-    $("cf-taxa").textContent = (freteKm() && CLIENTE.km != null ? "Dist\u00e2ncia: " + String(CLIENTE.km).replace(".", ",") + " km \u00b7 " : "") + "Taxa de entrega: " + reais(taxa);
     d.returnValue = "";
     $("cf-ok").onclick = () => d.close("ok");
     $("cf-corrigir").onclick = () => d.close("corrigir");
