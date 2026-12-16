@@ -954,7 +954,7 @@ function atualizarDeliv(){
 }
 // ---- Cupom de desconto (delivery e retirada) ----
 function chaveCupom(){ return resumo().total + "|" + taxaAtual() + "|" + tipoAtual() + "|" + limpa($("p-tel").value).replace(/\D/g, ""); }
-function codigoCupom(){ return limpa($("p-cupom").value).toUpperCase().replace(/[^A-Z0-9]/g, ""); }
+function codigoCupom(){ return limpa($("p-cupom").value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, ""); }
 function msgCupom(t, tipo){ const m = $("p-cupom-msg"); m.textContent = t; m.className = "cupom-msg" + (tipo ? " " + tipo : ""); }
 async function aplicarCupom(silencioso){
   const codigo = codigoCupom();
