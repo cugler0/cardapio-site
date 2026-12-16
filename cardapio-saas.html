@@ -143,6 +143,7 @@ footer.legal{margin-top:18px;text-align:center;font-size:.8rem;color:var(--muted
 .mapa-box #p-mapa{position:absolute;inset:0}
 .mapa-pin{position:absolute;left:50%;top:50%;width:34px;height:34px;transform:translate(-50%,-100%);pointer-events:none;color:var(--accent);filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
 .mapa-dica{margin:6px 0 0;font-size:.82rem;color:var(--muted)}
+.cupom-linha{display:flex;gap:8px;align-items:stretch}.cupom-linha input{flex:1;min-width:0;text-transform:uppercase}.cupom-linha button{flex:none;width:auto}.cupom-msg{margin:4px 0 0;font-size:.88rem}.cupom-msg.ok{color:#16a34a;font-weight:600}.cupom-msg.erro{color:#dc2626}
 </style>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 </head>
@@ -176,6 +177,7 @@ footer.legal{margin-top:18px;text-align:center;font-size:.8rem;color:var(--muted
   <div id="p-lista"></div>
   <div class="linha" id="l-sub" hidden><span>Subtotal</span><span id="p-sub"></span></div>
   <div class="linha" id="l-taxa" hidden><span>Taxa de entrega</span><span id="p-taxa"></span></div>
+  <div class="linha" id="l-desc" hidden><span id="p-desc-rot">Desconto</span><span id="p-desc"></span></div>
   <div class="linha"><strong>Total</strong><strong id="p-total"></strong></div>
   <div id="bloco-mesa"><label id="l-mesa">Mesa<input id="p-mesa" inputmode="numeric" maxlength="10"></label></div>
   <div id="bloco-deliv" hidden>
@@ -184,6 +186,7 @@ footer.legal{margin-top:18px;text-align:center;font-size:.8rem;color:var(--muted
       <label class="tipo"><input type="radio" name="p-tipo" value="retirada"> Retirada</label>
     </div>
     <label>Telefone (WhatsApp)<input id="p-tel" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="(67) 99999-9999"></label>
+    <div id="bloco-cupom" hidden><label for="p-cupom">Cupom de desconto (opcional)</label><div class="cupom-linha"><input id="p-cupom" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ex.: BEMVINDO"><button type="button" id="p-cupom-ok">Aplicar</button></div><p id="p-cupom-msg" class="cupom-msg" role="status" aria-live="polite"></p></div>
     <div id="bloco-end">
       <label>Endere&#231;o<input id="p-end" maxlength="200" autocomplete="street-address" placeholder="Rua, n&#250;mero, complemento"></label>
       <ul id="p-sug" class="sug" role="listbox" aria-label="Sugest&#245;es de endere&#231;o" hidden></ul>
@@ -288,6 +291,8 @@ const NOME_DO_RESTAURANTE = "Card\u00e1pio";
 const URL_BASE = "https://n8n.automatikai.cloud/webhook/";
 const URL_DO_CARDAPIO = URL_BASE + "saas-cardapio";
 const URL_DO_PEDIDO = URL_BASE + "saas-pedido";
+const URL_DO_CUPOM = URL_BASE + "saas-cupom";
+let CUPONS_ON = false, CUPOM = null, CUPOM_FALHA = null, cupomTimer = null;
 const URL_DA_SESSAO = URL_BASE + "saas-abrir";
 const URL_DO_PIX_MP = URL_BASE + "saas-pix-mp";
 const GOOGLE_MAPS_KEY = "AIzaSyBICMTifwPZpYmjQ-a94zepD4oGEmPF8bI"; // chave do projeto Lamenu (restrita a cardapio.automatikai.cloud)
@@ -580,7 +585,7 @@ async function carregar(){
     $("l-mesa").firstChild.nodeValue = ROT;
     if (MESA) $("sub").textContent = ROT + " " + MESA;
     else if (resposta.pedidos !== false) $("sub").textContent = "Para fazer pedidos, aproxime o celular da plaquinha " + art() + " " + rot() + ".";
-    const dv = resposta.delivery || {};
+    const dv = resposta.delivery || {}; CUPONS_ON = !!dv.cupons;
     DELIVERY = {ativo: !!dv.ativo, pedido_minimo: Number(dv.pedido_minimo) || 0, bairros: Array.isArray(dv.bairros) ? dv.bairros : [],
       frete: (dv.frete && dv.frete.modo === "km") ? {modo: "km", lat: dv.frete.lat, lng: dv.frete.lng, faixas: Array.isArray(dv.frete.faixas) ? dv.frete.faixas : []} : {modo: "bairro"},
       pagamentos: Array.isArray(dv.pagamentos) ? dv.pagamentos : ["pix_antecipado", "pix_entrega", "cartao", "dinheiro"]};
@@ -929,17 +934,54 @@ function atualizarDeliv(){
   const delivery = MODO === "delivery";
   $("l-sub").hidden = !delivery;
   $("l-taxa").hidden = !delivery || tipoAtual() !== "entrega";
-  if (!delivery){ $("p-total").textContent = reais(sub); return; }
+  if (!delivery){ $("l-desc").hidden = true; $("p-total").textContent = reais(sub); return; }
   const entrega = tipoAtual() === "entrega";
   $("bloco-end").hidden = !entrega;
   $("bloco-troco").hidden = $("p-pag").value !== "dinheiro";
   const taxa = taxaAtual();
   $("p-sub").textContent = reais(sub);
   $("p-taxa").textContent = reais(taxa);
-  $("p-total").textContent = reais(sub + taxa);
+  $("bloco-cupom").hidden = !CUPONS_ON;
+  const chaveC = chaveCupom();
+  if (CUPONS_ON && codigoCupom() && (CUPOM ? CUPOM.chave : CUPOM_FALHA) !== chaveC) revalidarCupom();
+  const desc = (CUPOM && CUPOM.chave === chaveC) ? Math.min(CUPOM.desconto, sub + taxa) : 0;
+  $("l-desc").hidden = !(desc > 0);
+  $("p-desc-rot").textContent = CUPOM ? "Cupom " + CUPOM.codigo : "Desconto";
+  $("p-desc").textContent = "- " + reais(desc);
+  $("p-total").textContent = reais(Math.max(0, sub + taxa - desc));
   const min = DELIVERY.pedido_minimo;
   $("p-msg").textContent = (entrega && min > 0 && sub < min) ? "Pedido m\u00ednimo para entrega: " + reais(min) + "." : "";
 }
+// ---- Cupom de desconto (delivery e retirada) ----
+function chaveCupom(){ return resumo().total + "|" + taxaAtual() + "|" + tipoAtual() + "|" + limpa($("p-tel").value).replace(/\D/g, ""); }
+function codigoCupom(){ return limpa($("p-cupom").value).toUpperCase().replace(/[^A-Z0-9]/g, ""); }
+function msgCupom(t, tipo){ const m = $("p-cupom-msg"); m.textContent = t; m.className = "cupom-msg" + (tipo ? " " + tipo : ""); }
+async function aplicarCupom(silencioso){
+  const codigo = codigoCupom();
+  if (!codigo){ CUPOM = null; CUPOM_FALHA = null; msgCupom(""); atualizarDeliv(); return; }
+  const chave = chaveCupom();
+  if (!silencioso) msgCupom("Conferindo o cupom\u2026");
+  try{
+    const r = await fetch(URL_DO_CUPOM, {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({r: REST, cupom: codigo, telefone: limpa($("p-tel").value).replace(/\D/g, ""), subtotal: resumo().total, taxa: taxaAtual(), tipo: tipoAtual()})});
+    let d = null; try{ d = await r.json(); }catch(e){}
+    if (d && d.ok){
+      CUPOM = {codigo: d.codigo || codigo, desconto: Number(d.desconto) || 0, chave}; CUPOM_FALHA = null;
+      msgCupom(d.msg || ("Cupom aplicado: - " + reais(CUPOM.desconto)), "ok");
+    } else {
+      CUPOM = null; CUPOM_FALHA = chave;
+      msgCupom((d && d.msg) || "Este cupom n\u00e3o vale para este pedido.", "erro");
+    }
+  }catch(e){
+    CUPOM_FALHA = chave;
+    if (!silencioso){ CUPOM = null; msgCupom("N\u00e3o foi poss\u00edvel conferir o cupom agora. Tente de novo.", "erro"); }
+  }
+  atualizarDeliv();
+}
+function revalidarCupom(){ clearTimeout(cupomTimer); cupomTimer = setTimeout(() => aplicarCupom(true), 500); }
+$("p-cupom-ok").addEventListener("click", () => aplicarCupom(false));
+$("p-cupom").addEventListener("keydown", ev => { if (ev.key === "Enter"){ ev.preventDefault(); aplicarCupom(false); } });
+$("p-cupom").addEventListener("input", () => { if (CUPOM && codigoCupom() !== CUPOM.codigo){ CUPOM = null; msgCupom(""); atualizarDeliv(); } });
 $("bloco-deliv").addEventListener("change", atualizarDeliv);
 $("b-ver").addEventListener("click", abrirPainel);
 $("p-fechar").addEventListener("click", () => $("painel").close());
@@ -976,7 +1018,9 @@ $("p-enviar").addEventListener("click", async () => {
     const pag = $("p-pag").value;
     if (!pag){ msg.textContent = "Escolha como vai pagar."; return; }
     const troco = pag === "dinheiro" ? Number(limpa($("p-troco").value).replace(",", ".")) : 0;
+    if (CUPONS_ON && codigoCupom() && !CUPOM){ msg.textContent = "Toque em Aplicar para usar o cupom, ou apague o c\u00f3digo."; $("p-cupom").focus(); return; }
     corpo = {r: REST, tipo, nome, telefone: tel, endereco, bairro, pagamento: pag, observacoes: limpa($("p-obs").value), itens};
+    if (CUPOM) corpo.cupom = CUPOM.codigo;
     if (tipo === "entrega" && freteKm()){ corpo.lat = CLIENTE.lat; corpo.lng = CLIENTE.lng; }
     if (troco > 0) corpo.troco_para = troco;
     // Antes de enviar: o cliente confere o endereco de entrega
@@ -1007,6 +1051,12 @@ $("p-enviar").addEventListener("click", async () => {
       if (delivery) { msg.textContent = "O delivery n\u00e3o est\u00e1 dispon\u00edvel no momento."; return; }
       encerrada(); return;
     }
+    if (r.status === 409) {
+      let d9 = null; try{ d9 = await r.json(); }catch(err){}
+      const e9 = (d9 && typeof d9.erro === "string") ? d9.erro : "";
+      if (/cupom/i.test(e9)) { CUPOM = null; CUPOM_FALHA = chaveCupom(); msgCupom(e9, "erro"); atualizarDeliv(); msg.textContent = "O cupom n\u00e3o foi aceito. Confira o total e toque em Enviar pedido de novo."; return; }
+      msg.textContent = e9 || "Um item do pedido acabou agora. Atualize o card\u00e1pio e tente de novo."; return;
+    }
     if (r.status === 404) { msg.textContent = "Restaurante n\u00e3o encontrado."; return; }
     if (r.status === 400) {
       let d = null; try{ d = await r.json(); }catch(err){}
@@ -1019,6 +1069,7 @@ $("p-enviar").addEventListener("click", async () => {
     if (delivery) mostrarFim(resp);
     carrinho.clear();
     $("p-obs").value = "";
+    CUPOM = null; CUPOM_FALHA = null; $("p-cupom").value = ""; msgCupom("");
     try{
       sessionStorage.setItem("nome", nome);
       if (delivery){
@@ -1057,6 +1108,9 @@ function mostrarFim(resp){
   $("form-pedido").hidden = true;
   $("fim").hidden = false;
   $("fim-msg").textContent = "Recebemos o seu pedido. O estabelecimento vai confirmar em instantes.";
+  if (resp && Number(resp.desconto) > 0) $("fim-msg").textContent += " Desconto do cupom: " + reais(Number(resp.desconto)) + ".";
+  const pf = resp && resp.premio_fidelidade; const pfCod = pf ? (typeof pf === "string" ? pf : pf.codigo) : "";
+  if (pfCod) $("fim-msg").textContent += " Voc\u00ea ganhou o cupom " + String(pfCod).replace(/[^A-Z0-9]/gi, "") + " para usar no pr\u00f3ximo pedido!";
   const tk = resp && resp.token ? String(resp.token).replace(/[^0-9a-f]/gi, "") : "";
   $("fim-acomp").hidden = !tk;
   if (tk) $("fim-acomp").href = "acompanhar.html?t=" + tk;
