@@ -193,6 +193,14 @@ function desenhar(d){
     }
     caixa.append(c);
   }
+  // Plano Maitre: aparece com preco, ainda sem compra (libera quando o WhatsApp oficial estiver ativo)
+  const m = document.createElement("div"); m.className = "card plano";
+  const mt = document.createElement("div");
+  const ms = document.createElement("strong"); ms.textContent = "Ma\u00eetre \u00b7 R$ 84,90/m\u00eas";
+  const mm = document.createElement("small"); mm.textContent = "Tudo do Profissional e mais um atendente no WhatsApp que anota pedidos, avisa o status do pedido, pede avalia\u00e7\u00e3o, entende \u00e1udio e manda cupom para clientes sumidos.";
+  mt.append(ms, mm); m.append(mt);
+  const mtag = document.createElement("span"); mtag.className = "tag"; mtag.textContent = "Em breve"; m.append(mtag);
+  caixa.append(m);
 }
 
 function abrirForm(p, modo){
