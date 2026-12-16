@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>(function(){try{var t=localStorage.getItem("tema");if(t!=="claro"&&t!=="escuro")t=(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches)?"escuro":"claro";document.documentElement.setAttribute("data-tema",t);}catch(e){document.documentElement.setAttribute("data-tema","claro");}})();</script>
+<meta name="robots" content="noindex">
+<title>Automa&#231;&#245;es - LaMenu</title>
+<style>
+:root{color-scheme:dark;--bg:#0d0b0c;--ink:#f4efe8;--muted:#b0a7a0;--line:#4a2f31;--accent:#ff4a3d;--ok:#4cc38a;--warn:#d97706;--surface:#171112;--on-accent:#160504}
+:root[data-tema="claro"]{color-scheme:light;--bg:#f7f3ee;--ink:#2b1a16;--muted:#6b5d56;--line:#e2d6ca;--accent:#cf4526;--ok:#15803d;--warn:#b45309;--surface:#ffffff;--on-accent:#ffffff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.45}
+main{max-width:860px;margin:0 auto;padding:22px 16px 60px}
+a{color:inherit}
+.topo{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:18px}
+h1{margin:0;font-size:1.6rem}
+.sub{margin:2px 0 0;color:var(--muted);font-size:.92rem}
+h2{margin:30px 0 10px;font-size:1rem;color:var(--accent);text-transform:uppercase;letter-spacing:.06em}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+[data-tema="claro"] .card{box-shadow:0 1px 2px rgba(60,30,10,.05),0 4px 14px rgba(60,30,10,.06)}
+.cab{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}
+.cab h3{margin:0 0 2px;font-size:1.05rem}
+.cab p{margin:0;color:var(--muted);font-size:.9rem}
+.cfg{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.cfg[hidden]{display:none}
+.chave{position:relative;display:inline-block;flex:none;width:52px;height:30px}
+.chave input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;z-index:1}
+.chave span{position:absolute;inset:0;border-radius:999px;background:var(--line);transition:background .15s}
+.chave span::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .15s}
+.chave input:checked + span{background:var(--ok)}
+.chave input:checked + span::after{transform:translateX(22px)}
+.chave input:focus-visible + span{outline:2px solid var(--accent);outline-offset:2px}
+.chave input:disabled{cursor:not-allowed}
+.chave input:disabled + span{opacity:.45}
+@media (prefers-reduced-motion:reduce){.chave span,.chave span::after{transition:none}}
+.linha{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+label{font-size:.85rem;color:var(--muted)}
+input[type=text],input[type=number],input[type=date],select{display:block;margin-top:4px;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;min-width:0}
+input.curto{width:96px}
+input.medio{width:160px}
+button{padding:10px 16px;border:0;border-radius:8px;background:var(--accent);color:var(--on-accent);font:inherit;font-weight:600;cursor:pointer}
+button.sec{background:transparent;border:1px solid var(--line);color:var(--ink)}
+button.peq{padding:6px 10px;font-size:.85rem}
+button:disabled{opacity:.5;cursor:not-allowed}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dica{color:var(--muted);font-size:.85rem;margin:8px 0 0}
+.ok{color:var(--ok)}
+.alerta{color:var(--warn)}
+.erro{color:var(--accent)}
+.trava{border:1px dashed var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px;color:var(--muted);font-size:.92rem}
+.trava a{color:var(--accent);font-weight:600}
+.bloco.travado .card{opacity:.6}
+table{width:100%;border-collapse:collapse;font-size:.88rem;margin-top:10px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600}
+td.num,th.num{text-align:right;white-space:nowrap}
+.tab-wrap{overflow-x:auto}
+.vazio{color:var(--muted);font-size:.9rem;margin:10px 0 0}
+.nums{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px}
+.nums div{min-width:110px}
+.nums strong{display:block;font-size:1.3rem}
+.nums span{color:var(--muted);font-size:.82rem}
+.estrelas{color:#f5a524;letter-spacing:1px;white-space:nowrap}
+#status{position:sticky;bottom:12px;margin:18px auto 0;max-width:420px;text-align:center;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:.9rem}
+#status:empty{display:none}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);max-width:420px;padding:18px}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+footer.legal{margin-top:18px;text-align:center;font-size:.8rem;color:var(--muted)}
+button.tema-btn{background:transparent;border:1px solid var(--line);color:var(--muted);padding:6px 12px;border-radius:999px;font-size:.8rem}
+</style>
+</head>
+<body>
+<main>
+  <div class="topo">
+    <div><h1>Automa&#231;&#245;es</h1><p class="sub" id="nome">Carregando&#8230;</p></div>
+    <a href="app.html" class="sec" style="padding:9px 14px;border:1px solid var(--line);border-radius:8px;text-decoration:none">Voltar</a>
+  </div>
+  <p class="sub" id="plano-txt"></p>
+  <p id="erro-geral" class="erro" role="alert" hidden></p>
+
+  <!-- ===================== VENDAS (Profissional) ===================== -->
+  <section class="bloco" id="b-vendas">
+    <h2>Vendas</h2>
+    <div class="trava" id="trava-vendas" hidden>Cupons, fidelidade e cadastro de clientes fazem parte do plano Profissional. <a href="plano.html">Ver planos</a></div>
+
+    <div class="card">
+      <div class="cab">
+        <div><h3>Cupons de desconto</h3><p>O cliente digita o cupom no card&#225;pio do delivery ou no WhatsApp e o desconto entra no pedido.</p></div>
+        <label class="chave" title="Cupons de desconto"><input type="checkbox" id="on-cupons" aria-label="Ligar cupons de desconto"><span></span></label>
+      </div>
+      <div class="cfg" id="cfg-cupons" hidden>
+        <form id="f-cupom" class="linha" autocomplete="off">
+          <label>C&#243;digo<input type="text" id="c-codigo" class="medio" maxlength="20" placeholder="BEMVINDO" required></label>
+          <label>Tipo<select id="c-tipo"><option value="pct">% de desconto</option><option value="valor">R$ de desconto</option><option value="frete">Frete gr&#225;tis</option></select></label>
+          <label id="l-c-valor">Valor<input type="number" id="c-valor" class="curto" min="1" step="0.01" placeholder="10"></label>
+          <label>Pedido m&#237;nimo (R$)<input type="number" id="c-minimo" class="curto" min="0" step="0.01" placeholder="0"></label>
+          <label>Vale at&#233;<input type="date" id="c-validade"></label>
+          <label>Limite de usos<input type="number" id="c-max" class="curto" min="1" step="1" placeholder="sem limite"></label>
+          <label style="display:flex;align-items:center;gap:6px;padding-bottom:10px"><input type="checkbox" id="c-primeira"> S&#243; 1&#170; compra</label>
+          <button type="submit">Criar cupom</button>
+        </form>
+        <p class="dica">Cada cliente usa o mesmo cupom uma vez s&#243;. Os cupons da fidelidade e das campanhas s&#227;o criados sozinhos e aparecem s&#243; nos n&#250;meros abaixo.</p>
+        <div class="tab-wrap"><table id="t-cupons"><thead><tr><th>Cupom</th><th>Desconto</th><th>Regras</th><th class="num">Usos</th><th>Ativo</th><th></th></tr></thead><tbody></tbody></table></div>
+        <p class="vazio" id="cupons-vazio" hidden>Nenhum cupom criado ainda.</p>
+        <div class="nums" id="cupons-nums"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="cab">
+        <div><h3>Fidelidade</h3><p>A cada tantos pedidos de delivery ou retirada, o cliente ganha um cupom pessoal para o pr&#243;ximo pedido.</p></div>
+        <label class="chave" title="Fidelidade"><input type="checkbox" id="on-fid" aria-label="Ligar fidelidade"><span></span></label>
+      </div>
+      <div class="cfg" id="cfg-fid" hidden>
+        <div class="linha">
+          <label>A cada<input type="number" id="fid-a" class="curto" min="2" max="50" step="1"></label>
+          <label>pedidos, ganha<select id="fid-tipo"><option value="valor">R$ de desconto</option><option value="pct">% de desconto</option></select></label>
+          <label>Valor<input type="number" id="fid-valor" class="curto" min="1" step="0.01"></label>
+          <label>Cupom vale por (dias)<input type="number" id="fid-dias" class="curto" min="1" max="365" step="1"></label>
+        </div>
+        <p class="dica">O cliente &#233; reconhecido pelo telefone. Pedidos de mesa n&#227;o contam.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="cab">
+        <div><h3>Cadastro de clientes</h3><p>Lista de quem pede por delivery, retirada ou WhatsApp, com quantos pedidos fez e quanto j&#225; gastou.</p></div>
+        <label class="chave" title="Cadastro de clientes"><input type="checkbox" id="on-cli" aria-label="Mostrar cadastro de clientes"><span></span></label>
+      </div>
+      <div class="cfg" id="cfg-cli" hidden>
+        <div class="linha"><label>Buscar<input type="text" id="cli-busca" class="medio" placeholder="nome ou telefone"></label><span class="dica" id="cli-total" style="padding-bottom:10px"></span></div>
+        <div class="tab-wrap"><table id="t-cli"><thead><tr><th>Cliente</th><th>Telefone</th><th class="num">Pedidos</th><th class="num">Gastou</th><th>&#218;ltimo pedido</th></tr></thead><tbody></tbody></table></div>
+        <p class="vazio" id="cli-vazio" hidden>Ainda n&#227;o h&#225; clientes. Eles aparecem a partir do pr&#243;ximo pedido de delivery, retirada ou WhatsApp.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== WHATSAPP (Maître) ===================== -->
+  <section class="bloco" id="b-whats">
+    <h2>WhatsApp</h2>
+    <div class="trava" id="trava-whats" hidden>Estas automa&#231;&#245;es usam o WhatsApp oficial do estabelecimento e fazem parte do plano Ma&#238;tre. <a href="plano.html">Ver planos</a></div>
+    <div class="trava" id="aviso-whats" hidden>O WhatsApp do estabelecimento ainda n&#227;o est&#225; conectado. Voc&#234; j&#225; pode deixar tudo configurado: as mensagens come&#231;am a sair assim que a conex&#227;o for feita.</div>
+
+    <div class="card">
+      <div class="cab">
+        <div><h3>Status do pedido</h3><p>Avisa o cliente quando o pedido &#233; recebido, entra em preparo, sai para entrega ou fica pronto para retirada.</p></div>
+        <label class="chave" title="Status do pedido"><input type="checkbox" id="on-status" aria-label="Ligar avisos de status"><span></span></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="cab">
+        <div><h3>Avalia&#231;&#227;o depois da entrega</h3><p>Cerca de 40 minutos depois da entrega, pede uma nota de 1 a 5. Notas altas recebem o link de avalia&#231;&#227;o do Google; notas baixas ficam aqui para voc&#234; resolver.</p></div>
+        <label class="chave" title="Avaliação"><input type="checkbox" id="on-aval" aria-label="Ligar pedido de avaliação"><span></span></label>
+      </div>
+      <div class="cfg" id="cfg-aval" hidden>
+        <div class="linha"><label>Mandar o link do Google para notas<select id="aval-min"><option value="5">5</option><option value="4">4 ou 5</option></select></label></div>
+        <p class="dica alerta" id="aval-sem-link" hidden>Cadastre o link de avalia&#231;&#227;o do Google em <a href="perfil.html">Dados do bar</a> para as notas altas receberem o link.</p>
+        <div class="nums" id="aval-nums"></div>
+        <div class="tab-wrap"><table id="t-aval"><thead><tr><th>Quando</th><th>Cliente</th><th>Nota</th><th>Coment&#225;rio</th></tr></thead><tbody></tbody></table></div>
+        <p class="vazio" id="aval-vazio" hidden>Nenhuma avalia&#231;&#227;o recebida ainda.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="cab">
+        <div><h3>&#8220;O de sempre&#8221;</h3><p>Quando um cliente que j&#225; pediu volta a falar no WhatsApp, o atendente oferece repetir o &#250;ltimo pedido.</p></div>
+        <label class="chave" title="O de sempre"><input type="checkbox" id="on-sempre" aria-label="Ligar o de sempre"><span></span></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="cab">
+        <div><h3>Entender &#225;udio</h3><p>O cliente pode mandar o pedido por &#225;udio: o atendente transcreve e responde por escrito.</p></div>
+        <label class="chave" title="Áudio"><input type="checkbox" id="on-audio" aria-label="Ligar entendimento de áudio"><span></span></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="cab">
+        <div><h3>Clientes sumidos</h3><p>Manda um cupom pessoal para quem n&#227;o pede h&#225; um tempo. Sai s&#243; quando voc&#234; tocar em Enviar.</p></div>
+        <label class="chave" title="Clientes sumidos"><input type="checkbox" id="on-sum" aria-label="Ligar campanha de clientes sumidos"><span></span></label>
+      </div>
+      <div class="cfg" id="cfg-sum" hidden>
+        <div class="linha">
+          <label>Sem pedir h&#225; (dias)<input type="number" id="sum-dias" class="curto" min="15" max="180" step="1"></label>
+          <label>Presente<select id="sum-tipo"><option value="pct">% de desconto</option><option value="valor">R$ de desconto</option></select></label>
+          <label>Valor<input type="number" id="sum-valor" class="curto" min="1" step="0.01"></label>
+          <label>Cupom vale por (dias)<input type="number" id="sum-validade" class="curto" min="1" max="60" step="1"></label>
+        </div>
+        <div class="linha" style="margin-top:12px">
+          <button type="button" class="sec" id="sum-ver">Ver quem vai receber</button>
+          <button type="button" id="sum-enviar">Enviar campanha</button>
+        </div>
+        <p class="dica" id="sum-previa"></p>
+        <p class="dica">Cada cliente recebe no m&#225;ximo uma campanha a cada 30 dias. A Meta cobra cerca de R$ 0,32 por mensagem de marketing, na conta do estabelecimento.</p>
+        <div class="tab-wrap"><table id="t-camp"><thead><tr><th>Quando</th><th class="num">Clientes</th><th class="num">Enviadas</th><th class="num">Custo estimado</th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin:0 0 2px;font-size:1.05rem">Mensagens enviadas</h3>
+      <p class="sub">As &#250;ltimas mensagens autom&#225;ticas do WhatsApp.</p>
+      <div class="tab-wrap"><table id="t-msg"><thead><tr><th>Quando</th><th>Tipo</th><th>Para</th><th>Mensagem</th><th>Situa&#231;&#227;o</th></tr></thead><tbody></tbody></table></div>
+      <p class="vazio" id="msg-vazio" hidden>Nenhuma mensagem ainda.</p>
+    </div>
+  </section>
+
+  <p id="status" role="status" aria-live="polite"></p>
+  <footer class="legal"><p><button type="button" class="tema-btn" id="tema-btn">Tema</button></p></footer>
+</main>
+
+<dialog id="dlg">
+  <h3 style="margin-top:0">Enviar campanha?</h3>
+  <p id="dlg-txt"></p>
+  <div class="linha" style="justify-content:flex-end"><button type="button" class="sec" id="dlg-nao">Cancelar</button><button type="button" id="dlg-sim">Enviar agora</button></div>
+</dialog>
+
+<script>
+const URL_AUTO = "https://n8n.automatikai.cloud/webhook/saas-admin-automacoes";
+const $ = id => document.getElementById(id);
+let REST = "", CHAVE = "";
+try{ REST = sessionStorage.getItem("rest") || ""; CHAVE = sessionStorage.getItem("chave") || ""; if (sessionStorage.getItem("papel") === "equipe") location.replace("pedidos.html"); }catch(e){}
+if (!REST || !CHAVE) location.replace("entrar.html");
+
+let D = null, NIVEL = 0, salvarTimer = null;
+const reais = n => Number(n || 0).toLocaleString("pt-BR", {style: "currency", currency: "BRL"});
+const esc = t => { const d = document.createElement("div"); d.textContent = String(t ?? ""); return d.innerHTML; };
+const data = s => { if (!s) return ""; const d = new Date(s); return isNaN(d) ? "" : d.toLocaleDateString("pt-BR", {day: "2-digit", month: "2-digit"}) + " " + d.toLocaleTimeString("pt-BR", {hour: "2-digit", minute: "2-digit"}); };
+const dataCurta = s => { if (!s) return ""; const p = String(s).slice(0, 10).split("-"); return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : s; };
+const tel = t => { const d = String(t || "").replace(/\D/g, ""); return d.length >= 10 ? "(" + d.slice(-11, -9) + ") " + d.slice(-9, -4) + "-" + d.slice(-4) : d; };
+function status(t, tipo){ const s = $("status"); s.textContent = t; s.className = tipo || ""; if (tipo === "ok") setTimeout(() => { if (s.textContent === t) s.textContent = ""; }, 2500); }
+
+async function chamar(acao, dados){
+  const r = await fetch(URL_AUTO, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({r: REST, chave: CHAVE, acao, dados})});
+  if (r.status === 401){ location.replace("entrar.html"); throw new Error("acesso"); }
+  let d = null; try{ d = await r.json(); }catch(e){}
+  if (!r.ok || !d || d.erro) throw new Error((d && d.erro) || "Não foi possível falar com o servidor. Tente de novo.");
+  return d;
+}
+
+function lerForm(){
+  return {
+    cupons: $("on-cupons").checked,
+    clientes: $("on-cli").checked,
+    fidelidade: {on: $("on-fid").checked, a_cada: Number($("fid-a").value) || 10, tipo: $("fid-tipo").value, valor: Number($("fid-valor").value) || 10, validade_dias: Number($("fid-dias").value) || 30},
+    status_whats: $("on-status").checked,
+    avaliacao: {on: $("on-aval").checked, nota_minima: Number($("aval-min").value) || 5},
+    o_de_sempre: $("on-sempre").checked,
+    audio: $("on-audio").checked,
+    sumidos: {on: $("on-sum").checked, dias: Number($("sum-dias").value) || 30, tipo: $("sum-tipo").value, valor: Number($("sum-valor").value) || 10, validade_dias: Number($("sum-validade").value) || 15}
+  };
+}
+function preencher(a){
+  a = a || {};
+  const f = a.fidelidade || {}, av = a.avaliacao || {}, s = a.sumidos || {};
+  $("on-cupons").checked = !!a.cupons;
+  $("on-cli").checked = !!a.clientes;
+  $("on-fid").checked = !!f.on; $("fid-a").value = f.a_cada || 10; $("fid-tipo").value = f.tipo === "pct" ? "pct" : "valor"; $("fid-valor").value = f.valor || 10; $("fid-dias").value = f.validade_dias || 30;
+  $("on-status").checked = !!a.status_whats;
+  $("on-aval").checked = !!av.on; $("aval-min").value = String(av.nota_minima === 4 ? 4 : 5);
+  $("on-sempre").checked = !!a.o_de_sempre;
+  $("on-audio").checked = !!a.audio;
+  $("on-sum").checked = !!s.on; $("sum-dias").value = s.dias || 30; $("sum-tipo").value = s.tipo === "valor" ? "valor" : "pct"; $("sum-valor").value = s.valor || 10; $("sum-validade").value = s.validade_dias || 15;
+  mostrarCfg();
+}
+function mostrarCfg(){
+  $("cfg-cupons").hidden = !$("on-cupons").checked;
+  $("cfg-fid").hidden = !$("on-fid").checked;
+  $("cfg-cli").hidden = !$("on-cli").checked;
+  $("cfg-aval").hidden = !$("on-aval").checked;
+  $("cfg-sum").hidden = !$("on-sum").checked;
+}
+function agendarSalvar(){ clearTimeout(salvarTimer); status("Salvando…"); salvarTimer = setTimeout(salvar, 600); }
+async function salvar(){
+  try{
+    const d = await chamar("salvar", {automacoes: lerForm()});
+    D.automacoes = d.automacoes; preencher(d.automacoes);
+    status("Salvo", "ok");
+  }catch(e){ status(e.message, "erro"); }
+}
+
+function travar(){
+  const v = NIVEL < 3, w = NIVEL < 4;
+  $("trava-vendas").hidden = !v; $("b-vendas").classList.toggle("travado", v);
+  $("trava-whats").hidden = !w; $("b-whats").classList.toggle("travado", w);
+  $("aviso-whats").hidden = w || !!D.whatsapp;
+  $("b-vendas").querySelectorAll("input,select,button").forEach(el => el.disabled = v);
+  $("b-whats").querySelectorAll("input,select,button").forEach(el => el.disabled = w);
+  $("sum-enviar").disabled = w || !D.whatsapp;
+}
+
+function desenharCupons(){
+  const tb = $("t-cupons").querySelector("tbody"); tb.innerHTML = "";
+  const cs = D.cupons || [];
+  $("cupons-vazio").hidden = cs.length > 0;
+  for (const c of cs){
+    const desc = c.tipo === "pct" ? Number(c.valor) + "%" : c.tipo === "frete" ? "Frete grátis" : reais(c.valor);
+    const regras = [Number(c.minimo) > 0 ? "a partir de " + reais(c.minimo) : "", c.validade ? "até " + dataCurta(c.validade) : "", c.max_usos ? "máx. " + c.max_usos + " usos" : "", c.primeira_compra ? "só 1ª compra" : ""].filter(Boolean).join(" · ") || "sem regras";
+    const tr = document.createElement("tr");
+    tr.innerHTML = "<td><strong>" + esc(c.codigo) + "</strong></td><td>" + esc(desc) + "</td><td>" + esc(regras) + "</td><td class='num'>" + Number(c.usos || 0) + (c.max_usos ? "/" + c.max_usos : "") + "</td>" +
+      "<td><label class='chave' style='width:44px;height:26px'><input type='checkbox' " + (c.ativo ? "checked" : "") + " aria-label='Cupom " + esc(c.codigo) + " ativo'><span></span></label></td>" +
+      "<td><button type='button' class='sec peq'>" + (Number(c.usos) > 0 ? "Encerrar" : "Apagar") + "</button></td>";
+    tr.querySelector("input").addEventListener("change", async ev => {
+      try{ await chamar("cupom_ativo", {id: c.id, ativo: ev.target.checked}); c.ativo = ev.target.checked; status(ev.target.checked ? "Cupom ativado" : "Cupom pausado", "ok"); }
+      catch(e){ ev.target.checked = !ev.target.checked; status(e.message, "erro"); }
+    });
+    tr.querySelector("button").addEventListener("click", async () => {
+      if (!confirm(Number(c.usos) > 0 ? "Encerrar o cupom " + c.codigo + "? Ele para de funcionar, mas o histórico de usos fica guardado." : "Apagar o cupom " + c.codigo + "?")) return;
+      try{ await chamar("cupom_apagar", {id: c.id}); await carregar(); status("Pronto", "ok"); }catch(e){ status(e.message, "erro"); }
+    });
+    if (NIVEL < 3) tr.querySelectorAll("input,button").forEach(el => el.disabled = true);
+    tb.appendChild(tr);
+  }
+  const a = D.cupons_auto || {};
+  $("cupons-nums").innerHTML =
+    "<div><strong>" + reais(D.desconto_total) + "</strong><span>em descontos dados</span></div>" +
+    "<div><strong>" + Number(a.fidelidade || 0) + "</strong><span>cupons de fidelidade (" + Number(a.fidelidade_usados || 0) + " usados)</span></div>" +
+    "<div><strong>" + Number(a.campanha || 0) + "</strong><span>cupons de campanha (" + Number(a.campanha_usados || 0) + " usados)</span></div>";
+}
+
+function desenharClientes(){
+  const q = $("cli-busca").value.trim().toLowerCase();
+  const lista = (D.clientes || []).filter(c => !q || String(c.nome || "").toLowerCase().includes(q) || String(c.telefone || "").includes(q.replace(/\D/g, "") || "#"));
+  const tb = $("t-cli").querySelector("tbody"); tb.innerHTML = "";
+  for (const c of lista){
+    const tr = document.createElement("tr");
+    tr.innerHTML = "<td>" + esc(c.nome || "—") + "</td><td>" + esc(tel(c.telefone)) + "</td><td class='num'>" + Number(c.pedidos || 0) + "</td><td class='num'>" + reais(c.total_gasto) + "</td><td>" + esc(data(c.ultimo_pedido)) + "</td>";
+    tb.appendChild(tr);
+  }
+  $("cli-vazio").hidden = (D.clientes || []).length > 0;
+  $("cli-total").textContent = Number(D.clientes_total || 0) + " clientes" + (Number(D.clientes_total) > (D.clientes || []).length ? " (mostrando os " + (D.clientes || []).length + " mais recentes)" : "");
+}
+
+function desenharAval(){
+  const tb = $("t-aval").querySelector("tbody"); tb.innerHTML = "";
+  const as = D.avaliacoes || [];
+  $("aval-vazio").hidden = as.length > 0;
+  for (const a of as){
+    const tr = document.createElement("tr");
+    tr.innerHTML = "<td>" + esc(data(a.criado_em)) + "</td><td>" + esc(a.nome || tel(a.telefone)) + "</td><td><span class='estrelas' aria-label='" + a.nota + " de 5'>" + "★".repeat(a.nota) + "☆".repeat(5 - a.nota) + "</span></td><td>" + esc(a.comentario || "") + "</td>";
+    if (a.nota <= 3) tr.querySelector("td:nth-child(3)").insertAdjacentHTML("beforeend", " <span class='alerta'>ver</span>");
+    tb.appendChild(tr);
+  }
+  $("aval-nums").innerHTML = "<div><strong>" + (D.avaliacao_media != null ? String(D.avaliacao_media).replace(".", ",") : "—") + "</strong><span>nota média</span></div><div><strong>" + Number(D.avaliacao_qtd || 0) + "</strong><span>avaliações</span></div>";
+  $("aval-sem-link").hidden = !!D.avaliacao_url;
+}
+
+const NOMES_MSG = {status_novo: "Pedido recebido", status_preparando: "Em preparo", status_saiu_entrega: "Saiu para entrega", status_pronto: "Pronto para retirada", avaliacao: "Pedido de avaliação", campanha: "Campanha"};
+const SITUACAO = {enviado: ["Enviada", "ok"], simulado: ["Teste (não saiu)", ""], sem_whatsapp: ["WhatsApp não conectado", "alerta"], erro: ["Erro", "erro"]};
+function desenharMsgs(){
+  const tb = $("t-msg").querySelector("tbody"); tb.innerHTML = "";
+  const ms = D.mensagens || [];
+  $("msg-vazio").hidden = ms.length > 0;
+  for (const m of ms){
+    const s = SITUACAO[m.status] || [m.status, ""];
+    const tr = document.createElement("tr");
+    tr.innerHTML = "<td>" + esc(data(m.criado_em)) + "</td><td>" + esc(NOMES_MSG[m.tipo] || m.tipo) + "</td><td>" + esc(tel(m.telefone)) + "</td><td>" + esc(String(m.texto || "").slice(0, 160)) + "</td><td class='" + s[1] + "'>" + esc(s[0]) + "</td>";
+    tb.appendChild(tr);
+  }
+  const tc = $("t-camp").querySelector("tbody"); tc.innerHTML = "";
+  for (const c of (D.campanhas || [])){
+    const tr = document.createElement("tr");
+    tr.innerHTML = "<td>" + esc(data(c.criado_em)) + "</td><td class='num'>" + Number(c.publico) + "</td><td class='num'>" + Number(c.enviados) + (Number(c.pendentes) ? " <span class='alerta'>(" + Number(c.pendentes) + " não saíram)</span>" : "") + "</td><td class='num'>" + reais(c.custo_estimado) + "</td>";
+    tc.appendChild(tr);
+  }
+}
+
+async function carregar(){
+  try{
+    D = await chamar("carregar");
+    NIVEL = Number(D.nivel) || 0;
+    $("nome").textContent = D.nome || "";
+    $("plano-txt").textContent = "Plano: " + ({free: "sem plano", basico: "Básico", basico_plus: "Básico+", profissional: "Profissional", profissional_plus: "Maître", maitre: "Maître"}[D.plano] || D.plano) + (NIVEL >= 4 ? " · WhatsApp " + (D.whatsapp ? "conectado" : "ainda não conectado") : "");
+    preencher(D.automacoes);
+    desenharCupons(); desenharClientes(); desenharAval(); desenharMsgs();
+    travar();
+  }catch(e){ $("erro-geral").hidden = false; $("erro-geral").textContent = e.message; }
+}
+
+// liga/desliga e campos: salva sozinho
+["on-cupons","on-cli","on-fid","on-status","on-aval","on-sempre","on-audio","on-sum"].forEach(id => $(id).addEventListener("change", () => { mostrarCfg(); agendarSalvar(); }));
+["fid-a","fid-tipo","fid-valor","fid-dias","aval-min","sum-dias","sum-tipo","sum-valor","sum-validade"].forEach(id => $(id).addEventListener("change", agendarSalvar));
+$("cli-busca").addEventListener("input", desenharClientes);
+$("c-tipo").addEventListener("change", () => { $("l-c-valor").hidden = $("c-tipo").value === "frete"; });
+
+$("f-cupom").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const dados = {codigo: $("c-codigo").value, tipo: $("c-tipo").value, valor: $("c-valor").value, minimo: $("c-minimo").value, validade: $("c-validade").value, max_usos: $("c-max").value, primeira_compra: $("c-primeira").checked};
+  try{
+    const d = await chamar("cupom_salvar", dados);
+    $("f-cupom").reset(); $("l-c-valor").hidden = false;
+    await carregar();
+    status("Cupom " + d.codigo + " criado", "ok");
+  }catch(e){ status(e.message, "erro"); }
+});
+
+$("sum-ver").addEventListener("click", async () => {
+  try{
+    const d = await chamar("campanha_previa");
+    $("sum-previa").textContent = d.publico
+      ? d.publico + " cliente(s) sem pedir há mais de " + d.dias + " dias" + (d.publico > 300 ? " (vão os 300 mais recentes)" : "") + ". Custo estimado: " + reais(d.custo) + ". Exemplos: " + (d.amostra || []).map(x => x.nome || "sem nome").join(", ") + "."
+      : "Nenhum cliente sumido agora (sem pedir há mais de " + d.dias + " dias e sem campanha nos últimos 30 dias).";
+  }catch(e){ $("sum-previa").textContent = e.message; }
+});
+$("sum-enviar").addEventListener("click", async () => {
+  try{
+    const d = await chamar("campanha_previa");
+    if (!d.publico){ $("sum-previa").textContent = "Nenhum cliente sumido para receber a campanha agora."; return; }
+    $("dlg-txt").textContent = "Vamos criar um cupom pessoal e mandar a mensagem para " + Math.min(d.publico, 300) + " cliente(s). Custo estimado na Meta: " + reais(d.custo) + ".";
+    $("dlg").showModal();
+  }catch(e){ status(e.message, "erro"); }
+});
+$("dlg-nao").addEventListener("click", () => $("dlg").close());
+$("dlg-sim").addEventListener("click", async () => {
+  $("dlg").close(); status("Enviando a campanha…");
+  try{
+    const d = await chamar("campanha_enviar");
+    status(d.enviados + " mensagem(ns) enviada(s)" + (d.pendentes ? ", " + d.pendentes + " não saíram" : ""), d.pendentes ? "alerta" : "ok");
+    $("sum-previa").textContent = "";
+    await carregar();
+  }catch(e){ status(e.message, "erro"); }
+});
+
+$("tema-btn").addEventListener("click", () => {
+  const t = document.documentElement.getAttribute("data-tema") === "claro" ? "escuro" : "claro";
+  document.documentElement.setAttribute("data-tema", t);
+  try{ localStorage.setItem("tema", t); }catch(e){}
+});
+
+carregar();
+</script>
+</body>
+</html>
