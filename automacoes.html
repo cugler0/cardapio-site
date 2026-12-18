@@ -134,6 +134,25 @@ button.tema-btn{background:transparent;border:1px solid var(--line);color:var(--
         <p class="vazio" id="cli-vazio" hidden>Ainda n&#227;o h&#225; clientes. Eles aparecem a partir do pr&#243;ximo pedido de delivery, retirada ou WhatsApp.</p>
       </div>
     </div>
+    <div class="card">
+      <div class="cab">
+        <div><h3>Clientes sumidos</h3><p>Veja quem n&#227;o pede h&#225; um tempo e chame pelo seu WhatsApp com um cupom pessoal. A mensagem sai do seu celular, sem custo.</p></div>
+        <label class="chave" title="Clientes sumidos"><input type="checkbox" id="on-sum" aria-label="Mostrar clientes sumidos"><span></span></label>
+      </div>
+      <div class="cfg" id="cfg-sum" hidden>
+        <div class="linha">
+          <label>Sem pedir h&#225; (dias)<input type="number" id="sum-dias" class="curto" min="15" max="180" step="1"></label>
+          <label>Presente<select id="sum-tipo"><option value="pct">% de desconto</option><option value="valor">R$ de desconto</option></select></label>
+          <label>Valor<input type="number" id="sum-valor" class="curto" min="1" step="0.01"></label>
+          <label>Cupom vale por (dias)<input type="number" id="sum-validade" class="curto" min="1" max="60" step="1"></label>
+        </div>
+        <p class="dica"><strong>Para o WhatsApp n&#227;o bloquear seu n&#250;mero:</strong> chame no m&#225;ximo 5 clientes por hora, um de cada vez, e comece por quem j&#225; pediu mais. Depois do 5&#186; contato o painel trava at&#233; completar 1 hora.</p>
+        <p class="dica" id="sum-limite" role="status" aria-live="polite"></p>
+        <div class="tab-wrap"><table id="t-sum"><thead><tr><th>Cliente</th><th>Telefone</th><th class="num">Pedidos</th><th class="num">Gastou</th><th>&#218;ltimo pedido</th><th></th></tr></thead><tbody></tbody></table></div>
+        <p class="vazio" id="sum-vazio" hidden></p>
+        <p class="dica">Cada cliente ganha um cupom que s&#243; vale para o telefone dele, uma vez. O cupom s&#243; funciona com &#8220;Cupons de desconto&#8221; ligado. O mesmo cliente pode ser chamado de novo depois de 30 dias.</p>
+      </div>
+    </div>
   </section>
 
   <!-- ===================== WHATSAPP (Maître) ===================== -->
@@ -184,29 +203,6 @@ button.tema-btn{background:transparent;border:1px solid var(--line);color:var(--
       </div>
     </div>
 
-    <!-- Clientes sumidos: escondido até existir modelo de mensagem aprovado pela Meta (fora da janela de 24h) -->
-    <div class="card" id="card-sumidos" style="display:none">
-      <div class="cab">
-        <div><h3>Clientes sumidos</h3><p>Manda um cupom pessoal para quem n&#227;o pede h&#225; um tempo. Sai s&#243; quando voc&#234; tocar em Enviar.</p></div>
-        <label class="chave" title="Clientes sumidos"><input type="checkbox" id="on-sum" aria-label="Ligar campanha de clientes sumidos"><span></span></label>
-      </div>
-      <div class="cfg" id="cfg-sum" hidden>
-        <div class="linha">
-          <label>Sem pedir h&#225; (dias)<input type="number" id="sum-dias" class="curto" min="15" max="180" step="1"></label>
-          <label>Presente<select id="sum-tipo"><option value="pct">% de desconto</option><option value="valor">R$ de desconto</option></select></label>
-          <label>Valor<input type="number" id="sum-valor" class="curto" min="1" step="0.01"></label>
-          <label>Cupom vale por (dias)<input type="number" id="sum-validade" class="curto" min="1" max="60" step="1"></label>
-        </div>
-        <div class="linha" style="margin-top:12px">
-          <button type="button" class="sec" id="sum-ver">Ver quem vai receber</button>
-          <button type="button" id="sum-enviar">Enviar campanha</button>
-        </div>
-        <p class="dica" id="sum-previa"></p>
-        <p class="dica">Cada cliente recebe no m&#225;ximo uma campanha a cada 30 dias. A Meta cobra cerca de R$ 0,32 por mensagem de marketing, na conta do estabelecimento.</p>
-        <div class="tab-wrap"><table id="t-camp"><thead><tr><th>Quando</th><th class="num">Clientes</th><th class="num">Enviadas</th><th class="num">Custo estimado</th></tr></thead><tbody></tbody></table></div>
-      </div>
-    </div>
-
     <div class="card">
       <h3 style="margin:0 0 2px;font-size:1.05rem">Mensagens enviadas</h3>
       <p class="sub">As &#250;ltimas mensagens autom&#225;ticas do WhatsApp.</p>
@@ -218,12 +214,6 @@ button.tema-btn{background:transparent;border:1px solid var(--line);color:var(--
   <p id="status" role="status" aria-live="polite"></p>
   <footer class="legal"><p><button type="button" class="tema-btn" id="tema-btn">Tema</button></p></footer>
 </main>
-
-<dialog id="dlg">
-  <h3 style="margin-top:0">Enviar campanha?</h3>
-  <p id="dlg-txt"></p>
-  <div class="linha" style="justify-content:flex-end"><button type="button" class="sec" id="dlg-nao">Cancelar</button><button type="button" id="dlg-sim">Enviar agora</button></div>
-</dialog>
 
 <script>
 const URL_AUTO = "https://n8n.automatikai.cloud/webhook/saas-admin-automacoes";
@@ -286,6 +276,7 @@ async function salvar(){
     const d = await chamar("salvar", {automacoes: lerForm()});
     D.automacoes = d.automacoes; preencher(d.automacoes);
     status("Salvo", "ok");
+    carregarSumidos();
   }catch(e){ status(e.message, "erro"); }
 }
 
@@ -296,7 +287,6 @@ function travar(){
   $("aviso-whats").hidden = w || !!D.whatsapp;
   $("b-vendas").querySelectorAll("input,select,button").forEach(el => el.disabled = v);
   $("b-whats").querySelectorAll("input,select,button").forEach(el => el.disabled = w);
-  $("sum-enviar").disabled = w || !D.whatsapp;
 }
 
 function desenharCupons(){
@@ -367,12 +357,6 @@ function desenharMsgs(){
     tr.innerHTML = "<td>" + esc(data(m.criado_em)) + "</td><td>" + esc(NOMES_MSG[m.tipo] || m.tipo) + "</td><td>" + esc(tel(m.telefone)) + "</td><td>" + esc(String(m.texto || "").slice(0, 160)) + "</td><td class='" + s[1] + "'>" + esc(s[0]) + "</td>";
     tb.appendChild(tr);
   }
-  const tc = $("t-camp").querySelector("tbody"); tc.innerHTML = "";
-  for (const c of (D.campanhas || [])){
-    const tr = document.createElement("tr");
-    tr.innerHTML = "<td>" + esc(data(c.criado_em)) + "</td><td class='num'>" + Number(c.publico) + "</td><td class='num'>" + Number(c.enviados) + (Number(c.pendentes) ? " <span class='alerta'>(" + Number(c.pendentes) + " não saíram)</span>" : "") + "</td><td class='num'>" + reais(c.custo_estimado) + "</td>";
-    tc.appendChild(tr);
-  }
 }
 
 async function carregar(){
@@ -384,6 +368,7 @@ async function carregar(){
     preencher(D.automacoes);
     desenharCupons(); desenharClientes(); desenharAval(); desenharMsgs();
     travar();
+    carregarSumidos();
     $("wa-conectar-card").hidden = NIVEL < 4 || !!D.whatsapp;
     if (NIVEL >= 4 && !D.whatsapp) carregarSdkFb();
   }catch(e){ $("erro-geral").hidden = false; $("erro-geral").textContent = e.message; }
@@ -406,32 +391,47 @@ $("f-cupom").addEventListener("submit", async ev => {
   }catch(e){ status(e.message, "erro"); }
 });
 
-$("sum-ver").addEventListener("click", async () => {
+// ---------- Clientes sumidos (chamar pelo WhatsApp do dono) ----------
+let SUM = null, sumTimer = null;
+const horaCurta = x => { const d = new Date(x); return isNaN(d) ? "" : d.toLocaleTimeString("pt-BR", {hour: "2-digit", minute: "2-digit"}); };
+async function carregarSumidos(){
+  if (NIVEL < 3 || !$("on-sum").checked) return;
+  try{ SUM = await chamar("sumidos_listar"); desenharSumidos(); }
+  catch(e){ $("sum-limite").textContent = e.message; }
+}
+function desenharSumidos(){
+  const tb = $("t-sum").querySelector("tbody"); tb.innerHTML = "";
+  const cs = (SUM && SUM.clientes) || [];
+  const travado = !!SUM && Number(SUM.usados_hora) >= Number(SUM.limite);
+  $("sum-vazio").hidden = cs.length > 0;
+  $("sum-vazio").textContent = "Nenhum cliente sem pedir h\u00e1 mais de " + (SUM ? SUM.dias : "") + " dias.";
+  $("sum-limite").className = "dica" + (travado ? " alerta" : "");
+  $("sum-limite").textContent = !SUM ? "" : travado
+    ? "Voc\u00ea j\u00e1 chamou " + SUM.limite + " clientes na \u00faltima hora. Pr\u00f3ximo contato liberado \u00e0s " + horaCurta(SUM.liberado_em) + "."
+    : "Contatos nesta hora: " + Number(SUM.usados_hora) + " de " + SUM.limite + ".";
+  for (const c of cs){
+    const tr = document.createElement("tr");
+    tr.innerHTML = "<td>" + esc(c.nome || "\u2014") + "</td><td>" + esc(tel(c.telefone)) + "</td><td class='num'>" + Number(c.pedidos || 0) + "</td><td class='num'>" + reais(c.total_gasto) + "</td><td>" + esc(dataCurta(c.ultimo_pedido)) + "</td><td></td>";
+    const bt = document.createElement("button"); bt.type = "button"; bt.className = "sec peq";
+    if (c.chamado_em){ bt.textContent = "Chamado em " + dataCurta(c.chamado_em); bt.disabled = true; }
+    else { bt.textContent = "Chamar no WhatsApp"; bt.disabled = travado || NIVEL < 3; bt.addEventListener("click", () => chamarSumido(c, bt)); }
+    tr.lastChild.appendChild(bt);
+    tb.appendChild(tr);
+  }
+  clearTimeout(sumTimer);
+  if (travado && SUM.liberado_em) sumTimer = setTimeout(carregarSumidos, Math.max(5000, new Date(SUM.liberado_em) - Date.now() + 2000));
+}
+async function chamarSumido(c, bt){
+  const jan = window.open("", "_blank");
+  bt.disabled = true; status("Criando o cupom\u2026");
   try{
-    const d = await chamar("campanha_previa");
-    $("sum-previa").textContent = d.publico
-      ? d.publico + " cliente(s) sem pedir há mais de " + d.dias + " dias" + (d.publico > 300 ? " (vão os 300 mais recentes)" : "") + ". Custo estimado: " + reais(d.custo) + ". Exemplos: " + (d.amostra || []).map(x => x.nome || "sem nome").join(", ") + "."
-      : "Nenhum cliente sumido agora (sem pedir há mais de " + d.dias + " dias e sem campanha nos últimos 30 dias).";
-  }catch(e){ $("sum-previa").textContent = e.message; }
-});
-$("sum-enviar").addEventListener("click", async () => {
-  try{
-    const d = await chamar("campanha_previa");
-    if (!d.publico){ $("sum-previa").textContent = "Nenhum cliente sumido para receber a campanha agora."; return; }
-    $("dlg-txt").textContent = "Vamos criar um cupom pessoal e mandar a mensagem para " + Math.min(d.publico, 300) + " cliente(s). Custo estimado na Meta: " + reais(d.custo) + ".";
-    $("dlg").showModal();
-  }catch(e){ status(e.message, "erro"); }
-});
-$("dlg-nao").addEventListener("click", () => $("dlg").close());
-$("dlg-sim").addEventListener("click", async () => {
-  $("dlg").close(); status("Enviando a campanha…");
-  try{
-    const d = await chamar("campanha_enviar");
-    status(d.enviados + " mensagem(ns) enviada(s)" + (d.pendentes ? ", " + d.pendentes + " não saíram" : ""), d.pendentes ? "alerta" : "ok");
-    $("sum-previa").textContent = "";
-    await carregar();
-  }catch(e){ status(e.message, "erro"); }
-});
+    const d = await chamar("sumidos_chamar", {telefone: c.telefone});
+    if (jan) jan.location.href = d.link; else location.href = d.link;
+    status("Cupom " + d.codigo + " criado. Confira a mensagem e toque em enviar no WhatsApp.", "ok");
+  }catch(e){ if (jan) jan.close(); status(e.message, "erro"); }
+  await carregarSumidos();
+}
+$("on-sum").addEventListener("change", carregarSumidos);
 
 $("tema-btn").addEventListener("click", () => {
   const t = document.documentElement.getAttribute("data-tema") === "claro" ? "escuro" : "claro";
