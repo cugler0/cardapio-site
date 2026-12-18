@@ -141,6 +141,13 @@ button.tema-btn{background:transparent;border:1px solid var(--line);color:var(--
     <h2>WhatsApp</h2>
     <div class="trava" id="trava-whats" hidden>Estas automa&#231;&#245;es usam o WhatsApp oficial do estabelecimento e fazem parte do plano Ma&#238;tre. <a href="plano.html">Ver planos</a></div>
     <div class="trava" id="aviso-whats" hidden>O WhatsApp do estabelecimento ainda n&#227;o est&#225; conectado. Voc&#234; j&#225; pode deixar tudo configurado: as mensagens come&#231;am a sair assim que a conex&#227;o for feita.</div>
+    <div class="card" id="wa-conectar-card" hidden>
+      <div class="cab">
+        <div><h3>Conectar o WhatsApp do estabelecimento</h3><p>Vai abrir uma janela da Meta: entre com o seu Facebook, escolha a empresa, informe o n&#250;mero e confirme o c&#243;digo que chega por SMS. Se o n&#250;mero j&#225; est&#225; no app WhatsApp Business do celular, voc&#234; continua usando o app normalmente.</p></div>
+      </div>
+      <button type="button" id="wa-conectar">Conectar WhatsApp</button>
+      <p class="sub" id="wa-msg" role="status" aria-live="polite"></p>
+    </div>
 
     <div class="card">
       <div class="cab">
@@ -376,6 +383,8 @@ async function carregar(){
     preencher(D.automacoes);
     desenharCupons(); desenharClientes(); desenharAval(); desenharMsgs();
     travar();
+    $("wa-conectar-card").hidden = NIVEL < 4 || !!D.whatsapp;
+    if (NIVEL >= 4 && !D.whatsapp) carregarSdkFb();
   }catch(e){ $("erro-geral").hidden = false; $("erro-geral").textContent = e.message; }
 }
 
@@ -427,6 +436,51 @@ $("tema-btn").addEventListener("click", () => {
   const t = document.documentElement.getAttribute("data-tema") === "claro" ? "escuro" : "claro";
   document.documentElement.setAttribute("data-tema", t);
   try{ localStorage.setItem("tema", t); }catch(e){}
+});
+
+// ---------- Conectar WhatsApp (cadastro incorporado da Meta) ----------
+const URL_CONECTAR = "https://n8n.automatikai.cloud/webhook/lamenu-whatsapp-conectar";
+const META_APP = "1893829721602054", META_CONFIG = "1026028927231949";
+let waSessao = null, waCode = null, waEnviando = false, waEspera = null;
+function waMsg(t, tipo){ const m = $("wa-msg"); m.textContent = t; m.style.color = tipo === "erro" ? "#e5484d" : (tipo === "ok" ? "#30a46c" : ""); }
+function carregarSdkFb(){
+  if (window.FB || document.getElementById("fb-sdk")) return;
+  window.fbAsyncInit = () => FB.init({ appId: META_APP, autoLogAppEvents: true, xfbml: false, version: "v25.0" });
+  const sc = document.createElement("script");
+  sc.id = "fb-sdk"; sc.async = true; sc.defer = true; sc.crossOrigin = "anonymous"; sc.src = "https://connect.facebook.net/pt_BR/sdk.js";
+  document.body.appendChild(sc);
+}
+window.addEventListener("message", ev => {
+  let host = ""; try { host = new URL(ev.origin).hostname; } catch (e) { return; }
+  if (!(host === "facebook.com" || host.endsWith(".facebook.com"))) return;
+  let d; try { d = typeof ev.data === "string" ? JSON.parse(ev.data) : ev.data; } catch (e) { return; }
+  if (!d || d.type !== "WA_EMBEDDED_SIGNUP") return;
+  if (/^FINISH/.test(d.event || "")) { waSessao = { evento: d.event, ...(d.data || {}) }; enviarWhatsApp(); }
+  else if (d.event === "CANCEL") { waMsg("Conexão cancelada. Pode tentar de novo.", "erro"); $("wa-conectar").disabled = false; }
+  else if (d.event === "ERROR") { waMsg("A Meta mostrou um erro: " + ((d.data && d.data.error_message) || "sem detalhe") + ".", "erro"); $("wa-conectar").disabled = false; }
+});
+async function enviarWhatsApp(){
+  if (waEnviando || !waCode) return;
+  if (!waSessao) { if (!waEspera) waEspera = setTimeout(() => { waEspera = null; if (!waSessao) { waMsg("A Meta não informou qual número foi conectado. Tente de novo.", "erro"); $("wa-conectar").disabled = false; } }, 6000); return; }
+  waEnviando = true; clearTimeout(waEspera);
+  waMsg("Conectando o número… pode levar até 30 segundos.");
+  try {
+    const r = await fetch(URL_CONECTAR, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ r: REST, chave: CHAVE, code: waCode, waba_id: waSessao.waba_id, phone_number_id: waSessao.phone_number_id, evento: waSessao.evento }) });
+    let d = null; try { d = await r.json(); } catch (e) {}
+    if (r.status === 401) { location.replace("entrar.html"); return; }
+    if (!r.ok || !d || !d.ok) { waMsg((d && d.erro) || "Não foi possível conectar. Tente de novo.", "erro"); return; }
+    waMsg("WhatsApp " + (d.numero || "") + " conectado. Falta um passo: cadastre uma forma de pagamento na sua conta da Meta (business.facebook.com → Configurações → Faturamento).", "ok");
+    await carregar();
+  } catch (e) { waMsg("Sem conexão com o servidor. Tente de novo.", "erro"); }
+  finally { waEnviando = false; waCode = null; waSessao = null; $("wa-conectar").disabled = false; }
+}
+$("wa-conectar").addEventListener("click", () => {
+  if (!window.FB) { carregarSdkFb(); waMsg("Carregando a conexão com a Meta. Clique de novo em alguns segundos.", "erro"); return; }
+  waSessao = null; waCode = null; $("wa-conectar").disabled = true; waMsg("Siga os passos na janela da Meta.");
+  FB.login(r => {
+    if (r && r.authResponse && r.authResponse.code) { waCode = r.authResponse.code; enviarWhatsApp(); }
+    else if (!waSessao) { waMsg("A janela foi fechada antes de terminar.", "erro"); $("wa-conectar").disabled = false; }
+  }, { config_id: META_CONFIG, response_type: "code", override_default_response_type: true, extras: { setup: {}, sessionInfoVersion: "3", version: "v4" } });
 });
 
 carregar();
