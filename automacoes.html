@@ -247,7 +247,7 @@ function lerForm(){
     avaliacao: {on: $("on-aval").checked, nota_minima: Number($("aval-min").value) || 5},
     o_de_sempre: $("on-sempre").checked,
     audio: $("on-audio").checked,
-    sumidos: {on: $("on-sum").checked, dias: Number($("sum-dias").value) || 30, tipo: $("sum-tipo").value, valor: Number($("sum-valor").value) || 10, validade_dias: Number($("sum-validade").value) || 15}
+    sumidos: {on: false, dias: Number($("sum-dias").value) || 30, tipo: $("sum-tipo").value, valor: Number($("sum-valor").value) || 10, validade_dias: Number($("sum-validade").value) || 15}
   };
 }
 function preencher(a){
@@ -260,7 +260,7 @@ function preencher(a){
   $("on-aval").checked = !!av.on; $("aval-min").value = String(av.nota_minima === 4 ? 4 : 5);
   $("on-sempre").checked = !!a.o_de_sempre;
   $("on-audio").checked = !!a.audio;
-  $("on-sum").checked = !!s.on; $("sum-dias").value = s.dias || 30; $("sum-tipo").value = s.tipo === "valor" ? "valor" : "pct"; $("sum-valor").value = s.valor || 10; $("sum-validade").value = s.validade_dias || 15;
+  $("on-sum").checked = sumAberto(); $("sum-dias").value = s.dias || 30; $("sum-tipo").value = s.tipo === "valor" ? "valor" : "pct"; $("sum-valor").value = s.valor || 10; $("sum-validade").value = s.validade_dias || 15;
   mostrarCfg();
 }
 function mostrarCfg(){
@@ -375,7 +375,7 @@ async function carregar(){
 }
 
 // liga/desliga e campos: salva sozinho
-["on-cupons","on-cli","on-fid","on-status","on-aval","on-sempre","on-audio","on-sum"].forEach(id => $(id).addEventListener("change", () => { mostrarCfg(); agendarSalvar(); }));
+["on-cupons","on-cli","on-fid","on-status","on-aval","on-sempre","on-audio"].forEach(id => $(id).addEventListener("change", () => { mostrarCfg(); agendarSalvar(); }));
 ["fid-a","fid-tipo","fid-valor","fid-dias","aval-min","sum-dias","sum-tipo","sum-valor","sum-validade"].forEach(id => $(id).addEventListener("change", agendarSalvar));
 $("cli-busca").addEventListener("input", desenharClientes);
 $("c-tipo").addEventListener("change", () => { $("l-c-valor").hidden = $("c-tipo").value === "frete"; });
@@ -393,6 +393,7 @@ $("f-cupom").addEventListener("submit", async ev => {
 
 // ---------- Clientes sumidos (chamar pelo WhatsApp do dono) ----------
 let SUM = null, sumTimer = null;
+function sumAberto(){ try{ return localStorage.getItem("sum_aberto_" + REST) === "1"; }catch(e){ return false; } }
 const horaCurta = x => { const d = new Date(x); return isNaN(d) ? "" : d.toLocaleTimeString("pt-BR", {hour: "2-digit", minute: "2-digit"}); };
 async function carregarSumidos(){
   if (NIVEL < 3 || !$("on-sum").checked) return;
@@ -431,7 +432,10 @@ async function chamarSumido(c, bt){
   }catch(e){ if (jan) jan.close(); status(e.message, "erro"); }
   await carregarSumidos();
 }
-$("on-sum").addEventListener("change", carregarSumidos);
+$("on-sum").addEventListener("change", () => {
+  try{ localStorage.setItem("sum_aberto_" + REST, $("on-sum").checked ? "1" : "0"); }catch(e){}
+  mostrarCfg(); carregarSumidos();
+});
 
 $("tema-btn").addEventListener("click", () => {
   const t = document.documentElement.getAttribute("data-tema") === "claro" ? "escuro" : "claro";
