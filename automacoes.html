@@ -168,6 +168,14 @@ button.tema-btn{background:transparent;border:1px solid var(--line);color:var(--
       <p class="sub" id="wa-msg" role="status" aria-live="polite"></p>
     </div>
 
+    <div class="card" id="robo-card" hidden>
+      <div class="cab">
+        <div><h3>Atendente no WhatsApp</h3><p>Liga ou desliga o atendente que responde e anota pedidos. Desligado, as mensagens continuam chegando no WhatsApp do estabelecimento para a equipe responder pelo celular. Os avisos de status do pedido continuam saindo.</p></div>
+        <label class="chave" title="Atendente no WhatsApp"><input type="checkbox" id="on-robo" aria-label="Ligar atendente no WhatsApp"><span></span></label>
+      </div>
+      <p class="dica" id="robo-st"></p>
+    </div>
+
     <div class="card">
       <div class="cab">
         <div><h3>Status do pedido</h3><p>Avisa no WhatsApp o cliente que fez o pedido pelo WhatsApp: quando o pedido &#233; recebido, entra em preparo, sai para entrega ou fica pronto para retirada. Quem pede pelo card&#225;pio acompanha pela p&#225;gina do pedido, sem custo de mensagem.</p></div>
@@ -371,6 +379,7 @@ async function carregar(){
     carregarSumidos();
     $("wa-conectar-card").hidden = NIVEL < 4 || !!D.whatsapp;
     if (NIVEL >= 4 && !D.whatsapp) carregarSdkFb();
+    carregarRobo();
   }catch(e){ $("erro-geral").hidden = false; $("erro-geral").textContent = e.message; }
 }
 
@@ -435,6 +444,27 @@ async function chamarSumido(c, bt){
 $("on-sum").addEventListener("change", () => {
   try{ localStorage.setItem("sum_aberto_" + REST, $("on-sum").checked ? "1" : "0"); }catch(e){}
   mostrarCfg(); carregarSumidos();
+});
+
+// ---------- Atendente no WhatsApp (liga/desliga) ----------
+async function carregarRobo(){
+  if (NIVEL < 4 || !D.whatsapp){ $("robo-card").hidden = true; return; }
+  try{
+    const r = await chamar("robo", {});
+    $("robo-card").hidden = !r.conectado;
+    $("on-robo").checked = !!r.robo_ativo;
+    $("robo-st").textContent = r.robo_ativo ? "Ligado: o atendente está respondendo os clientes." : "Desligado: quem responde é a equipe, pelo celular.";
+  }catch(e){ $("robo-card").hidden = true; }
+}
+$("on-robo").addEventListener("change", async ev => {
+  const ligar = ev.target.checked; ev.target.disabled = true;
+  try{
+    const r = await chamar("robo", {modo: ligar ? "ligar" : "desligar"});
+    ev.target.checked = !!r.robo_ativo;
+    $("robo-st").textContent = r.robo_ativo ? "Ligado: o atendente está respondendo os clientes." : "Desligado: quem responde é a equipe, pelo celular.";
+    status(r.robo_ativo ? "Atendente ligado" : "Atendente desligado", "ok");
+  }catch(e){ ev.target.checked = !ligar; status(e.message, "erro"); }
+  ev.target.disabled = false;
 });
 
 $("tema-btn").addEventListener("click", () => {
