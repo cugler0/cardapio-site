@@ -57,6 +57,8 @@ body.equipe .del,body.equipe #a-menu{display:none!important}
 .chamado strong{font-size:1.15rem}
 .chamado .q{color:var(--muted);font-size:.9rem}
 .chamado.novo{animation:piscar 1s ease-in-out 4}
+.chamado .pausa{margin-top:6px;font-size:.92rem;line-height:1.4;max-width:60ch}
+.chamado .pausa strong{font-size:inherit}
 .chamado .acoes{display:flex;gap:8px;flex-wrap:wrap}
 .chamado a.zap{display:inline-block;padding:10px 16px;border-radius:8px;background:#25d366;color:#fff;font-weight:600;text-decoration:none}
 .chamado a.zap:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
@@ -915,8 +917,14 @@ function desenharChamados(lista){
     s.textContent = textoChamado(c);
     const min = Math.max(0, Math.round((Date.now() - new Date(c.criado_em).getTime()) / 60000));
     const q = document.createElement("div"); q.className = "q";
-    q.textContent = (c.nome ? c.nome + " \u00b7 " : "") + (min < 1 ? "agora" : "h\u00e1 " + min + " min") + (c.tipo === "whatsapp" ? " \u00b7 responda pelo WhatsApp do estabelecimento; o rob\u00f4 fica pausado nessa conversa" : "");
+    q.textContent = (c.nome ? c.nome + " \u00b7 " : "") + (min < 1 ? "agora" : "h\u00e1 " + min + " min");
     t.append(s, q);
+    if (c.tipo === "whatsapp"){
+      const av = document.createElement("div"); av.className = "pausa";
+      const f = document.createElement("strong"); f.textContent = "Secret\u00e1ria pausada nesta conversa.";
+      av.append(f, " Responda pelo WhatsApp do estabelecimento. Quando terminar, toque em Atendido e ela volta a responder o cliente.");
+      t.append(av);
+    }
     const b = document.createElement("button"); b.textContent = c.tipo === "pago" ? "OK" : "Atendido";
     b.addEventListener("click", async () => {
       b.disabled = true;
