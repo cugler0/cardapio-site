@@ -57,6 +57,9 @@ body.equipe .del,body.equipe #a-menu{display:none!important}
 .chamado strong{font-size:1.15rem}
 .chamado .q{color:var(--muted);font-size:.9rem}
 .chamado.novo{animation:piscar 1s ease-in-out 4}
+.chamado .acoes{display:flex;gap:8px;flex-wrap:wrap}
+.chamado a.zap{display:inline-block;padding:10px 16px;border-radius:8px;background:#25d366;color:#fff;font-weight:600;text-decoration:none}
+.chamado a.zap:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 @keyframes piscar{50%{transform:scale(1.02)}}
 .colunas{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;align-items:start}
 @media (max-width:900px){.colunas{grid-template-columns:1fr}}
@@ -924,6 +927,21 @@ function desenharChamados(lista){
       }catch(e){}
       b.disabled = false;
     });
+    if (c.tipo === "whatsapp"){
+      let num = String(c.mesa || "").replace(/\D/g, "");
+      if (num.length === 10 || num.length === 11) num = "55" + num;
+      const z = document.createElement("a");
+      z.className = "zap";
+      z.href = "https://wa.me/" + num;
+      z.target = "_blank";
+      z.rel = "noopener";
+      z.textContent = "Abrir no WhatsApp";
+      const acoes = document.createElement("div");
+      acoes.className = "acoes";
+      acoes.append(z, b);
+      d.append(t, acoes);
+      return d;
+    }
     d.append(t, b);
     return d;
   }));
