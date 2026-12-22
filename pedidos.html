@@ -889,6 +889,17 @@ async function carregarRotulo(){
 }
 // ===== Chamados das mesas (gar\u00e7om / conta) =====
 let chamadosConhecidos = null;
+function telFmt(t){
+  let d = String(t || "").replace(/\D/g, "");
+  if (d.length > 11 && d.startsWith("55")) d = d.slice(2);
+  if (d.length === 11) return "(" + d.slice(0, 2) + ") " + d.slice(2, 7) + "-" + d.slice(7);
+  if (d.length === 10) return "(" + d.slice(0, 2) + ") " + d.slice(2, 6) + "-" + d.slice(6);
+  return d;
+}
+function textoChamado(c){
+  if (c.tipo === "whatsapp") return "WhatsApp " + telFmt(c.mesa) + " pediu um atendente";
+  return ROT + " " + c.mesa + (c.tipo === "pago" ? " pagou pelo celular" : (c.tipo === "conta" ? " pediu a conta" : " chamou o gar\u00e7om"));
+}
 function desenharChamados(lista){
   const caixa = $("chamados");
   const novos = chamadosConhecidos ? lista.filter(c => !chamadosConhecidos.has(c.id)) : [];
@@ -898,10 +909,10 @@ function desenharChamados(lista){
     d.className = "chamado" + (c.tipo === "conta" || c.tipo === "pago" ? " conta" : "") + (novos.includes(c) ? " novo" : "");
     const t = document.createElement("div");
     const s = document.createElement("strong");
-    s.textContent = ROT + " " + c.mesa + (c.tipo === "pago" ? " pagou pelo celular" : (c.tipo === "conta" ? " pediu a conta" : " chamou o gar\u00e7om"));
+    s.textContent = textoChamado(c);
     const min = Math.max(0, Math.round((Date.now() - new Date(c.criado_em).getTime()) / 60000));
     const q = document.createElement("div"); q.className = "q";
-    q.textContent = (c.nome ? c.nome + " \u00b7 " : "") + (min < 1 ? "agora" : "h\u00e1 " + min + " min");
+    q.textContent = (c.nome ? c.nome + " \u00b7 " : "") + (min < 1 ? "agora" : "h\u00e1 " + min + " min") + (c.tipo === "whatsapp" ? " \u00b7 responda pelo WhatsApp do estabelecimento; o rob\u00f4 fica pausado nessa conversa" : "");
     t.append(s, q);
     const b = document.createElement("button"); b.textContent = c.tipo === "pago" ? "OK" : "Atendido";
     b.addEventListener("click", async () => {
@@ -921,7 +932,7 @@ function desenharChamados(lista){
     try{
       if ("Notification" in window && Notification.permission === "granted"){
         const c = novos[0];
-        new Notification(ROT + " " + c.mesa + (c.tipo === "pago" ? " pagou pelo celular" : (c.tipo === "conta" ? " pediu a conta" : " chamou o gar\u00e7om")));
+        new Notification(textoChamado(c));
       }
     }catch(e){}
   }
