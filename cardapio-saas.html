@@ -843,7 +843,7 @@ async function enderecoDoPonto(lat, lng, doMapa){
     const atual = limpa($("p-end").value);
     // so troca o que o cliente digitou se ele mudou de rua arrastando o mapa
     if (!atual || (doMapa && semAcento(atual).indexOf(semAcento(pt.rua)) !== 0)){ $("p-end").value = pt.rua; $("p-num").value = pt.num; }
-    if (pt.bairro && (doMapa || !limpa($("p-bairro-txt").value))) $("p-bairro-txt").value = pt.bairro;
+    if (pt.bairro && (doMapa || !limpa($("p-bairro-txt").value))) porBairro(pt.bairro);
     caixa.textContent = "Endere\u00e7o encontrado: " + endTxt + (pt.bairro ? " \u2013 " + pt.bairro : "") + ". Confira e corrija acima se precisar" + (pt.num ? "" : " (coloque o n\u00famero da casa)") + ". A taxa segue o alfinete do mapa.";
   }catch(e){
     caixa.textContent = "N\u00e3o conseguimos ler o endere\u00e7o deste local agora. Confira o endere\u00e7o acima.";
@@ -862,19 +862,20 @@ const semAcento = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]
 async function calcularEnd(){
   if (calculando) return;
   const p = $("p-km"), f = DELIVERY.frete; p.style.color = "";
-  const rua = limpa($("p-end").value), end = rua + (numCasa() ? ", " + numCasa() : ""), bai = limpa($("p-bairro-txt").value);
+  const rua = limpa($("p-end").value), end = rua + (numCasa() ? ", " + numCasa() : ""), bai = bairroAuto ? "" : limpa($("p-bairro-txt").value);
   if (rua.length < 3){ p.textContent = "Digite o endere\xe7o (rua e n\xfamero) primeiro."; return; }
   $("p-opcoes").hidden = true; $("p-sug").hidden = true;
   p.textContent = "Calculando\u2026"; calculando = true;
   const lat = Number(f.lat), lng = Number(f.lng), d = 0.35;
   try{
     const g = await carregarGoogle();
-    const {results} = await new g.Geocoder().geocode({address: end + (bai ? ", " + bai : ""), bounds: {south: lat - d, west: lng - d, north: lat + d, east: lng + d}, region: "br", componentRestrictions: {country: "BR"}});
+    const cid = await cidadeDoBar(g);
+    const {results} = await new g.Geocoder().geocode({address: end + (bai ? ", " + bai : "") + (cid ? ", " + cid : ""), bounds: {south: lat - d, west: lng - d, north: lat + d, east: lng + d}, region: "br", componentRestrictions: {country: "BR"}});
     const perto = (results || []).filter(x => { const l = x.geometry.location; return distKm(lat, lng, l.lat(), l.lng()) <= 60; });
     if (!perto.length){ p.textContent = "N\xe3o achamos esse endere\xe7o. Confira a rua, ou use a sua localiza\xe7\xe3o."; return; }
     const r = perto.find(exato) || perto[0];
     const pt = partes(r.address_components);
-    if (pt.bairro && !bai) $("p-bairro-txt").value = pt.bairro;
+    if (pt.bairro && !bai) porBairro(pt.bairro);
     const l = r.geometry.location;
     aplicarLocal(l.lat(), l.lng(), "endereco");
     const caixa = $("p-end-gps");
@@ -887,6 +888,21 @@ async function calcularEnd(){
 $("p-calc").addEventListener("click", calcularEnd);
 // Sugestoes de endereco enquanto o cliente digita (Places API New)
 let calculando = false;
+let bairroAuto = false; // true quando o bairro veio do mapa ou da sugestao, e nao do cliente
+function porBairro(b){ $("p-bairro-txt").value = b; bairroAuto = true; }
+// Cidade do estabelecimento: sem ela o Google pode achar uma rua com o mesmo nome em outro estado
+let CIDADE = null;
+async function cidadeDoBar(g){
+  if (CIDADE !== null) return CIDADE;
+  try{
+    const {results} = await new g.Geocoder().geocode({location: {lat: Number(DELIVERY.frete.lat), lng: Number(DELIVERY.frete.lng)}});
+    for (const r of results || []){
+      const c = r.address_components.find(x => x.types.includes("administrative_area_level_2")), u = r.address_components.find(x => x.types.includes("administrative_area_level_1"));
+      if (c){ CIDADE = c.long_name + (u ? " - " + u.short_name : ""); return CIDADE; }
+    }
+  }catch(e){}
+  return "";
+}
 let sugToken = null, sugTimer = null, sugSeq = 0;
 $("p-end").addEventListener("input", () => {
   if (!freteKm() || tipoAtual() !== "entrega") return;
@@ -934,7 +950,7 @@ async function escolherSug(pp){
     const num = pt.num || numCasa() || separarEnd(digitado).num;
     $("p-end").value = pt.rua || (pp.mainText ? pp.mainText.text : digitado);
     if (num) $("p-num").value = num;
-    if (pt.bairro) $("p-bairro-txt").value = pt.bairro;
+    if (pt.bairro) porBairro(pt.bairro);
     aplicarLocal(place.location.lat(), place.location.lng(), "sugestao");
     const caixa = $("p-end-gps"); caixa.hidden = false;
     if (!pt.num && numCasa()){ await calcularEnd(); return; } // a sugestao era so a rua: procura a casa pelo numero
@@ -943,7 +959,7 @@ async function escolherSug(pp){
   }catch(e){ p.textContent = "N\xe3o foi poss\xedvel usar esse endere\xe7o. Toque em Calcular pelo endere\xe7o."; }
 }
 document.addEventListener("click", e => { if (!e.target.closest("#p-sug, #p-end")) $("p-sug").hidden = true; });
-$("p-bairro-txt").addEventListener("input", () => { if (CLIENTE.lat !== null && freteKm() && CLIENTE.fonte === "endereco"){ limparLocal(); $("p-opcoes").hidden = true; $("p-km").style.color = ""; $("p-km").textContent = "Bairro mudou: calcule a entrega de novo."; atualizarDeliv(); } });
+$("p-bairro-txt").addEventListener("input", () => { bairroAuto = false; if (CLIENTE.lat !== null && freteKm() && CLIENTE.fonte === "endereco"){ limparLocal(); $("p-opcoes").hidden = true; $("p-km").style.color = ""; $("p-km").textContent = "Bairro mudou: calcule a entrega de novo."; atualizarDeliv(); } });
 // Numero digitado: calcula de novo sozinho, menos quando o ponto veio do GPS ou do mapa
 $("p-num").addEventListener("input", () => { if (CLIENTE.lat !== null && freteKm() && (CLIENTE.fonte === "endereco" || CLIENTE.fonte === "sugestao")){ limparLocal(); $("p-km").style.color = ""; $("p-km").textContent = "Calcule a entrega de novo."; atualizarDeliv(); } });
 $("p-num").addEventListener("change", () => { if (freteKm() && tipoAtual() === "entrega" && CLIENTE.lat === null && numCasa() && limpa($("p-end").value).length >= 3) calcularEnd(); });
