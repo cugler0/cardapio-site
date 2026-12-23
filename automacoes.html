@@ -210,13 +210,6 @@ button.tema-btn{background:transparent;border:1px solid var(--line);color:var(--
         <label class="chave" title="Áudio"><input type="checkbox" id="on-audio" aria-label="Ligar entendimento de áudio"><span></span></label>
       </div>
     </div>
-
-    <div class="card">
-      <h3 style="margin:0 0 2px;font-size:1.05rem">Mensagens enviadas</h3>
-      <p class="sub">As &#250;ltimas mensagens autom&#225;ticas do WhatsApp.</p>
-      <div class="tab-wrap"><table id="t-msg"><thead><tr><th>Quando</th><th>Tipo</th><th>Para</th><th>Mensagem</th><th>Situa&#231;&#227;o</th></tr></thead><tbody></tbody></table></div>
-      <p class="vazio" id="msg-vazio" hidden>Nenhuma mensagem ainda.</p>
-    </div>
   </section>
 
   <p id="status" role="status" aria-live="polite"></p>
@@ -353,20 +346,6 @@ function desenharAval(){
   $("aval-sem-link").hidden = !!D.avaliacao_url;
 }
 
-const NOMES_MSG = {status_novo: "Pedido recebido", status_preparando: "Em preparo", status_saiu_entrega: "Saiu para entrega", status_pronto: "Pronto para retirada", avaliacao: "Pedido de avaliação", campanha: "Campanha"};
-const SITUACAO = {enviado: ["Enviada", "ok"], simulado: ["Teste (não saiu)", ""], sem_whatsapp: ["WhatsApp não conectado", "alerta"], erro: ["Erro", "erro"]};
-function desenharMsgs(){
-  const tb = $("t-msg").querySelector("tbody"); tb.innerHTML = "";
-  const ms = D.mensagens || [];
-  $("msg-vazio").hidden = ms.length > 0;
-  for (const m of ms){
-    const s = SITUACAO[m.status] || [m.status, ""];
-    const tr = document.createElement("tr");
-    tr.innerHTML = "<td>" + esc(data(m.criado_em)) + "</td><td>" + esc(NOMES_MSG[m.tipo] || m.tipo) + "</td><td>" + esc(tel(m.telefone)) + "</td><td>" + esc(String(m.texto || "").slice(0, 160)) + "</td><td class='" + s[1] + "'>" + esc(s[0]) + "</td>";
-    tb.appendChild(tr);
-  }
-}
-
 async function carregar(){
   try{
     D = await chamar("carregar");
@@ -374,7 +353,7 @@ async function carregar(){
     $("nome").textContent = D.nome || "";
     $("plano-txt").textContent = "Plano: " + ({free: "sem plano", basico: "Básico", basico_plus: "Básico+", profissional: "Profissional", profissional_plus: "Maître", maitre: "Maître"}[D.plano] || D.plano) + (NIVEL >= 4 ? " · WhatsApp " + (D.whatsapp ? "conectado" : "ainda não conectado") : "");
     preencher(D.automacoes);
-    desenharCupons(); desenharClientes(); desenharAval(); desenharMsgs();
+    desenharCupons(); desenharClientes(); desenharAval();
     travar();
     carregarSumidos();
     $("wa-conectar-card").hidden = NIVEL < 4 || !!D.whatsapp;
