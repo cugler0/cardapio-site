@@ -188,8 +188,12 @@ footer.legal{margin-top:18px;text-align:center;font-size:.8rem;color:var(--muted
     <label>Telefone (WhatsApp)<input id="p-tel" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="(67) 99999-9999"></label>
     <div id="bloco-cupom" hidden><label for="p-cupom">Cupom de desconto (opcional)</label><div class="cupom-linha"><input id="p-cupom" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ex.: BEMVINDO"><button type="button" id="p-cupom-ok">Aplicar</button></div><p id="p-cupom-msg" class="cupom-msg" role="status" aria-live="polite"></p></div>
     <div id="bloco-end">
-      <label>Endere&#231;o<input id="p-end" maxlength="200" autocomplete="street-address" placeholder="Rua, n&#250;mero, complemento"></label>
+      <label>Rua ou avenida<input id="p-end" name="lm-rua" maxlength="120" autocomplete="off" placeholder="Ex.: Rua Monte Alegre"></label>
       <ul id="p-sug" class="sug" role="listbox" aria-label="Sugest&#245;es de endere&#231;o" hidden></ul>
+      <div style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:10px">
+        <label>N&#250;mero<input id="p-num" name="lm-num" maxlength="10" autocomplete="off" placeholder="Ex.: 120 ou s/n"></label>
+        <label>Complemento (opcional)<input id="p-comp" name="lm-comp" maxlength="60" autocomplete="off" placeholder="Ex.: casa 2, apto 31"></label>
+      </div>
       <label id="l-bairro-sel">Bairro<select id="p-bairro"></select></label>
       <div id="bloco-km" hidden>
         <label>Bairro<input id="p-bairro-txt" maxlength="60" autocomplete="address-level3"></label>
@@ -725,7 +729,12 @@ function abrirPainel(){
     try{ if (km && !$("p-bairro-txt").value) $("p-bairro-txt").value = localStorage.getItem("bairro") || ""; }catch(e){}
     try{
       if (!$("p-tel").value) $("p-tel").value = localStorage.getItem("tel") || "";
-      if (!$("p-end").value) $("p-end").value = localStorage.getItem("end") || "";
+      if (!$("p-end").value){
+        const g = separarEnd(localStorage.getItem("end"));
+        $("p-end").value = g.rua;
+        if (!$("p-num").value) $("p-num").value = localStorage.getItem("end_num") || g.num;
+        if (!$("p-comp").value) $("p-comp").value = localStorage.getItem("end_comp") || g.resto;
+      }
     }catch(e){}
   }
   $("form-pedido").hidden = false;
@@ -741,6 +750,15 @@ function tipoAtual(){
   const r = document.querySelector('input[name="p-tipo"]:checked');
   return r ? r.value : "entrega";
 }
+// Separa "Rua X, 123, casa 2" em rua, numero e o resto (para quem digita ou cola tudo junto)
+function separarEnd(v){
+  const t = String(v || "").trim();
+  let m = t.match(/^(.+?),\s*(?:n[\u00ba\u00b0o.]*\s*)?(\d{1,6}\s?[a-z]?|s\/?n)(?![\w\u00e0-\u00fa])[\s,\-\u2013]*(.*)$/i);
+  if (m) return {rua: m[1].trim(), num: m[2].trim(), resto: m[3].trim()};
+  m = t.match(/^(\S+\s+\S+.*?)\s+(\d{3,6})$/);
+  return m ? {rua: m[1].trim(), num: m[2], resto: ""} : {rua: t, num: "", resto: ""};
+}
+const numCasa = () => { const n = limpa($("p-num").value); return /\d/.test(n) ? n : ""; };
 // ---- Entrega por distancia: o celular calcula para mostrar; o servidor confere de novo ----
 const CLIENTE = {lat: null, lng: null, km: null, taxa: null, fonte: ""};
 // Google Maps: carregado so quando o cliente abre a entrega por distancia (nao gasta nada em quem so olha o cardapio)
@@ -824,7 +842,7 @@ async function enderecoDoPonto(lat, lng, doMapa){
     const endTxt = pt.rua + (pt.num ? ", " + pt.num : "");
     const atual = limpa($("p-end").value);
     // so troca o que o cliente digitou se ele mudou de rua arrastando o mapa
-    if (!atual || (doMapa && semAcento(atual).indexOf(semAcento(pt.rua)) !== 0)) $("p-end").value = endTxt;
+    if (!atual || (doMapa && semAcento(atual).indexOf(semAcento(pt.rua)) !== 0)){ $("p-end").value = pt.rua; $("p-num").value = pt.num; }
     if (pt.bairro && (doMapa || !limpa($("p-bairro-txt").value))) $("p-bairro-txt").value = pt.bairro;
     caixa.textContent = "Endere\u00e7o encontrado: " + endTxt + (pt.bairro ? " \u2013 " + pt.bairro : "") + ". Confira e corrija acima se precisar" + (pt.num ? "" : " (coloque o n\u00famero da casa)") + ". A taxa segue o alfinete do mapa.";
   }catch(e){
@@ -841,12 +859,13 @@ $("p-gps").addEventListener("click", () => {
 });
 const semAcento = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 // Calcular pelo endereco: o Google acha a casa; se achar so a rua, o cliente ajusta o alfinete no mapa
-$("p-calc").addEventListener("click", async () => {
+async function calcularEnd(){
+  if (calculando) return;
   const p = $("p-km"), f = DELIVERY.frete; p.style.color = "";
-  const end = limpa($("p-end").value), bai = limpa($("p-bairro-txt").value);
-  if (end.length < 5){ p.textContent = "Digite o endere\xe7o (rua e n\xfamero) primeiro."; return; }
+  const rua = limpa($("p-end").value), end = rua + (numCasa() ? ", " + numCasa() : ""), bai = limpa($("p-bairro-txt").value);
+  if (rua.length < 3){ p.textContent = "Digite o endere\xe7o (rua e n\xfamero) primeiro."; return; }
   $("p-opcoes").hidden = true; $("p-sug").hidden = true;
-  p.textContent = "Calculando\u2026";
+  p.textContent = "Calculando\u2026"; calculando = true;
   const lat = Number(f.lat), lng = Number(f.lng), d = 0.35;
   try{
     const g = await carregarGoogle();
@@ -863,9 +882,11 @@ $("p-calc").addEventListener("click", async () => {
     caixa.textContent = exato(r) ? "Confira no mapa se o alfinete est\xe1 na sua casa." : "Achamos a rua, mas n\xe3o o n\xfamero exato. Arraste o mapa at\xe9 a sua casa.";
   }catch(e){
     p.textContent = (e && e.code === "ZERO_RESULTS") ? "N\xe3o achamos esse endere\xe7o. Confira a rua, ou use a sua localiza\xe7\xe3o." : "N\xe3o foi poss\xedvel calcular agora. Use a sua localiza\xe7\xe3o.";
-  }
-});
+  } finally { calculando = false; }
+}
+$("p-calc").addEventListener("click", calcularEnd);
 // Sugestoes de endereco enquanto o cliente digita (Places API New)
+let calculando = false;
 let sugToken = null, sugTimer = null, sugSeq = 0;
 $("p-end").addEventListener("input", () => {
   if (!freteKm() || tipoAtual() !== "entrega") return;
@@ -910,17 +931,29 @@ async function escolherSug(pp){
     await place.fetchFields({fields: ["location", "addressComponents"]});
     sugToken = null; // fecha a sessao de busca (cobranca por sessao)
     const pt = partes(place.addressComponents);
-    const numDig = (digitado.match(/\b\d{1,5}\b/) || [""])[0];
-    const num = pt.num || numDig;
-    $("p-end").value = pt.rua ? pt.rua + (num ? ", " + num : "") : (pp.mainText ? pp.mainText.text : digitado);
+    const num = pt.num || numCasa() || separarEnd(digitado).num;
+    $("p-end").value = pt.rua || (pp.mainText ? pp.mainText.text : digitado);
+    if (num) $("p-num").value = num;
     if (pt.bairro) $("p-bairro-txt").value = pt.bairro;
     aplicarLocal(place.location.lat(), place.location.lng(), "sugestao");
     const caixa = $("p-end-gps"); caixa.hidden = false;
-    caixa.textContent = pt.num ? "Confira no mapa se o alfinete est\xe1 na sua casa." : (num ? "Confira o n\xfamero e arraste o mapa at\xe9 a sua casa." : "Coloque o n\xfamero da casa no endere\xe7o e arraste o mapa at\xe9 a sua casa.");
+    if (!pt.num && numCasa()){ await calcularEnd(); return; } // a sugestao era so a rua: procura a casa pelo numero
+    if (!num) $("p-num").focus();
+    caixa.textContent = pt.num ? "Confira no mapa se o alfinete est\xe1 na sua casa." : (num ? "Confira o n\xfamero e arraste o mapa at\xe9 a sua casa." : "Digite o n\xfamero da casa. Se precisar, arraste o mapa at\xe9 a sua casa.");
   }catch(e){ p.textContent = "N\xe3o foi poss\xedvel usar esse endere\xe7o. Toque em Calcular pelo endere\xe7o."; }
 }
 document.addEventListener("click", e => { if (!e.target.closest("#p-sug, #p-end")) $("p-sug").hidden = true; });
 $("p-bairro-txt").addEventListener("input", () => { if (CLIENTE.lat !== null && freteKm() && CLIENTE.fonte === "endereco"){ limparLocal(); $("p-opcoes").hidden = true; $("p-km").style.color = ""; $("p-km").textContent = "Bairro mudou: calcule a entrega de novo."; atualizarDeliv(); } });
+// Numero digitado: calcula de novo sozinho, menos quando o ponto veio do GPS ou do mapa
+$("p-num").addEventListener("input", () => { if (CLIENTE.lat !== null && freteKm() && (CLIENTE.fonte === "endereco" || CLIENTE.fonte === "sugestao")){ limparLocal(); $("p-km").style.color = ""; $("p-km").textContent = "Calcule a entrega de novo."; atualizarDeliv(); } });
+$("p-num").addEventListener("change", () => { if (freteKm() && tipoAtual() === "entrega" && CLIENTE.lat === null && numCasa() && limpa($("p-end").value).length >= 3) calcularEnd(); });
+$("p-end").addEventListener("change", () => {
+  if ($("p-num").value) return;
+  const g = separarEnd($("p-end").value);
+  if (!g.num) return;
+  $("p-end").value = g.rua; $("p-num").value = g.num;
+  if (g.resto && !$("p-comp").value) $("p-comp").value = g.resto.slice(0, 60);
+});
 $("p-end").addEventListener("input", () => { if (CLIENTE.lat !== null && freteKm() && CLIENTE.fonte === "endereco"){ limparLocal(); $("p-km").style.color = ""; $("p-km").textContent = "Endere\u00e7o mudou: calcule a entrega de novo."; atualizarDeliv(); } });
 
 function taxaAtual(){
@@ -1003,8 +1036,10 @@ $("p-enviar").addEventListener("click", async () => {
     if (tel.length < 10){ msg.textContent = "Digite o telefone com DDD."; return; }
     let bairro = "";
     if (tipo === "entrega"){
-      endereco = limpa($("p-end").value);
-      if (endereco.length < 5){ msg.textContent = "Digite o endere\u00e7o de entrega."; return; }
+      const rua = limpa($("p-end").value), num = limpa($("p-num").value), comp = limpa($("p-comp").value);
+      if (rua.length < 3){ msg.textContent = "Digite a rua da entrega."; $("p-end").focus(); return; }
+      if (!num){ msg.textContent = "Digite o n\u00famero da casa (ou s/n)."; $("p-num").focus(); return; }
+      endereco = rua + ", " + num + (comp ? " - " + comp : "");
       if (freteKm()){
         bairro = limpa($("p-bairro-txt").value);
         if (CLIENTE.lat === null){ msg.textContent = "Toque em Usar minha localiza\u00e7\u00e3o ou Calcular pelo endere\u00e7o."; return; }
@@ -1073,8 +1108,8 @@ $("p-enviar").addEventListener("click", async () => {
     try{
       sessionStorage.setItem("nome", nome);
       if (delivery){
-        if ($("p-lembrar").checked){ localStorage.setItem("nome", nome); localStorage.setItem("tel", tel); if (endereco) localStorage.setItem("end", endereco); }
-        else { localStorage.removeItem("nome"); localStorage.removeItem("tel"); localStorage.removeItem("end"); }
+        if ($("p-lembrar").checked){ localStorage.setItem("nome", nome); localStorage.setItem("tel", tel); if (endereco){ localStorage.setItem("end", limpa($("p-end").value)); localStorage.setItem("end_num", limpa($("p-num").value)); localStorage.setItem("end_comp", limpa($("p-comp").value)); } }
+        else { localStorage.removeItem("nome"); localStorage.removeItem("tel"); ["end", "end_num", "end_comp"].forEach(k => localStorage.removeItem(k)); }
       }
     }catch(e){}
     document.querySelectorAll("[data-q]").forEach(el => el.textContent = "0");
