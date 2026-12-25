@@ -687,6 +687,8 @@ function cartaoDelivery(p, destaque){
   return d;
 }
 
+// fila: o pedido que chegou primeiro fica em cima; os novos entram embaixo
+const porChegada = lista => [...lista].sort((a, b) => new Date(a.criado_em) - new Date(b.criado_em));
 function desenharDelivery(pedidos, novosIds){
   const col = {novo: [], preparando: [], saiu: [], entregue: []};
   for (const p of pedidos){
@@ -694,7 +696,7 @@ function desenharDelivery(pedidos, novosIds){
     col[k].push(p);
   }
   for (const s of ["novo", "preparando", "saiu", "entregue"]){
-    const lista = s === "entregue" ? col[s].slice(0, 15) : col[s];
+    const lista = s === "entregue" ? col[s].slice(0, 15) : porChegada(col[s]);
     const caixa = $("d-" + s);
     caixa.replaceChildren();
     if (!lista.length){
@@ -733,7 +735,7 @@ function desenhar(todos, novosIds){
   const col = {novo: [], preparando: [], entregue: []};
   for (const p of pedidos) (col[p.status] || col.novo).push(p);
   for (const s of ["novo", "preparando", "entregue"]){
-    const lista = s === "entregue" ? col[s].slice(0, 15) : col[s];
+    const lista = s === "entregue" ? col[s].slice(0, 15) : porChegada(col[s]);
     const caixa = $("c-" + s);
     caixa.replaceChildren();
     if (!lista.length){
