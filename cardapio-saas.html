@@ -548,6 +548,15 @@ async function carregar(){
   try{
     if(!REST) throw new Error("sem restaurante");
     const resp = await fetch(URL_DO_CARDAPIO + "?r=" + encodeURIComponent(REST), {cache:"no-store"});
+    if (resp.status === 404){
+      const er = await resp.json().catch(() => null);
+      if (er && er.erro){ // o servidor respondeu que este nome nao existe
+        MODO = ""; document.body.classList.add("sem-mesa");
+        $("sub").textContent = ""; menu.innerHTML = "";
+        caixa.innerHTML = '<p class="msg">N\u00e3o encontramos este card\u00e1pio. Confira se o nome do estabelecimento est\u00e1 certo no endere\u00e7o.</p>';
+        return;
+      }
+    }
     if(!resp.ok) throw new Error("HTTP " + resp.status);
     const resposta = await resp.json();
     if (resposta && resposta.indisponivel){

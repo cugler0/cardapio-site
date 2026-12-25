@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>LaMenu</title>
+<script>
+// Link curto: cardapio.automatikai.cloud/nome-do-bar abre o cardapio daquele bar.
+// O servidor mostra esta pagina para todo endereco que nao existe no site.
+(function(){
+  var n = location.pathname.replace(/^\/+|\/+$/g, "");
+  try{ n = decodeURIComponent(n); }catch(e){}
+  n = n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/[.,;:!?]+$/, "").replace(/\s+/g, "-");
+  if (/^[0-9a-z-]{1,40}$/.test(n)) location.replace("/cardapio-saas.html?r=" + encodeURIComponent(n));
+  else document.documentElement.className = "erro";
+})();
+</script>
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;background:#faf6ef;color:#2a1a17;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.5;text-align:center}
+main{max-width:420px}
+h1{font-size:1.4rem;margin:0 0 8px}
+p{margin:0}
+#nada{display:none}
+.erro #nada{display:block}
+.erro #abrindo{display:none}
+</style>
+</head>
+<body>
+<main>
+<p id="abrindo">Abrindo o cardápio…</p>
+<div id="nada"><h1>Página não encontrada</h1><p>Confira o endereço. Para abrir um cardápio, use cardapio.automatikai.cloud/ e o nome do estabelecimento.</p></div>
+<noscript><p>Ative o JavaScript do navegador para abrir o cardápio.</p></noscript>
+</main>
+</body>
+</html>

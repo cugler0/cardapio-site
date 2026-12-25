@@ -320,6 +320,7 @@ function mostrarModo(){
   $("dica-modo").textContent = km ? "O cliente marca onde est\u00e1 (GPS ou endere\u00e7o) e a taxa sai pela dist\u00e2ncia." : "Voc\u00ea cadastra cada bairro com a sua taxa, logo abaixo.";
 }
 document.querySelectorAll('input[name="frete-modo"]').forEach(r => r.addEventListener("change", mostrarModo));
+const PAGINAS = "404 acompanhar app automacoes caixa cardapio-saas cardapio-saas-1 comece confirmar criar-conta delivery delivery_1 entrar estoque index limpeza obrigado pagamentos painel painel-funil pedidos perfil plano privacidade qrcodes reembolso relatorio termos".split(" ");
 // Separa "Rua X, 123, casa 2" em rua, numero e o resto (para quem digita ou cola tudo junto)
 function separarEnd(v){
   const t = String(v || "").trim();
@@ -435,7 +436,8 @@ function desenhar(d){
   if (!d.bairros.length){ const v = document.createElement("p"); v.className = "sub"; v.textContent = "Nenhum bairro cadastrado ainda. Adicione abaixo."; caixa.append(v); }
   for (const b of d.bairros) caixa.append(linhaBairro(b, recarregar));
   $("novo").replaceWith(Object.assign(linhaBairro({}, recarregar), {id: "novo"}));
-  $("link").textContent = location.origin + "/cardapio-saas.html?r=" + REST;
+  // link curto (404.html abre o cardapio); se o nome do bar for igual ao de uma pagina do site, usa o comprido
+  $("link").textContent = location.origin + (PAGINAS.includes(REST) ? "/cardapio-saas.html?r=" : "/") + REST;
   const rm = document.querySelector('input[name="frete-modo"][value="' + (d.frete_modo === "km" ? "km" : "bairro") + '"]'); if (rm) rm.checked = true;
   FRETE.lat = d.bar_lat == null ? null : Number(d.bar_lat); FRETE.lng = d.bar_lng == null ? null : Number(d.bar_lng);
   mostrarLocal();
