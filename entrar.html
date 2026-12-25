@@ -55,7 +55,16 @@ button.tema-btn{background:transparent!important;border:1px solid var(--line)!im
     <label>Chave de acesso<input id="chave" type="password" required></label>
     <p id="st" class="st" role="status"></p>
     <button id="ok" type="submit">Entrar</button>
+    <a class="volta" href="#" id="esqueci" role="button">Esqueci minha chave ou o endereço</a>
     <a class="volta" href="index.html">Voltar</a>
+  </form>
+  <form class="card" id="fe" hidden>
+    <h1>Receber minha chave</h1>
+    <p class="sub">Digite o e-mail que você usou para criar a conta. Mandamos o endereço do bar e a chave de acesso.</p>
+    <label>E-mail<input id="mail" type="email" autocomplete="email" required></label>
+    <p id="ste" class="st" role="status"></p>
+    <button id="oke" type="submit">Enviar minha chave</button>
+    <a class="volta" href="#" id="voltar-entrar" role="button">Voltar para entrar</a>
   </form>
 <footer class="legal"><p><a href="privacidade.html">Privacidade</a> &middot; <a href="termos.html">Termos de uso</a> &middot; <a href="reembolso.html">Cancelamento e reembolso</a></p><p>LaMenu<br>Contato: WhatsApp (12) 99762-1359</p><p><button type="button" class="tema-btn" id="tema-btn">Tema</button></p></footer>
 </main>
@@ -63,6 +72,24 @@ button.tema-btn{background:transparent!important;border:1px solid var(--line)!im
 const URL_BASE = "https://n8n.automatikai.cloud/webhook/";
 const $ = id => document.getElementById(id);
 const limpaSlug = v => String(v || "").replace(/[^0-9a-z-]/gi, "").toLowerCase().slice(0, 40);
+
+function telaEsqueci(sim){ $("f").hidden = sim; $("fe").hidden = !sim; if (sim) $("mail").focus(); }
+$("esqueci").addEventListener("click", e => { e.preventDefault(); telaEsqueci(true); });
+$("voltar-entrar").addEventListener("click", e => { e.preventDefault(); telaEsqueci(false); });
+$("fe").addEventListener("submit", async e => {
+  e.preventDefault();
+  const st = $("ste"), btn = $("oke");
+  btn.disabled = true; st.style.color = "var(--muted)"; st.textContent = "Enviando…";
+  try{
+    const r = await fetch(URL_BASE + "saas-reenviar-chave", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({email: $("mail").value.trim()})});
+    const d = r.ok ? await r.json() : null;
+    if (!d || !d.ok) throw new Error("falha");
+    st.textContent = "Se este e-mail tiver uma conta no LaMenu, a chave chega em alguns minutos. Olhe também no spam. Não chegou? Fale com a gente no WhatsApp (12) 99762-1359.";
+    setTimeout(() => { btn.disabled = false; }, 30000);
+  }catch(err){
+    st.style.color = "var(--accent)"; st.textContent = "Não foi possível enviar. Tente de novo."; btn.disabled = false;
+  }
+});
 
 $("rest").value = limpaSlug(new URLSearchParams(location.search).get("r"));
 
