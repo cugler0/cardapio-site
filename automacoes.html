@@ -165,7 +165,9 @@ button.tema-btn{background:transparent;border:1px solid var(--line);color:var(--
     <div class="trava" id="aviso-whats" hidden>O WhatsApp do estabelecimento ainda n&#227;o est&#225; conectado. Voc&#234; j&#225; pode deixar tudo configurado: as mensagens come&#231;am a sair assim que a conex&#227;o for feita.</div>
     <div class="card" id="wa-conectar-card" hidden>
       <div class="cab">
-        <div><h3>Conectar o WhatsApp do estabelecimento</h3><p>Vai abrir uma janela da Meta: entre com o seu Facebook, escolha a empresa, informe o n&#250;mero e confirme o c&#243;digo que chega por SMS. Se o n&#250;mero j&#225; est&#225; no app WhatsApp Business do celular, voc&#234; continua usando o app normalmente.</p></div>
+        <div><h3>Conectar o WhatsApp do estabelecimento</h3><p>Voc&#234; continua usando o WhatsApp no celular normalmente. Antes de come&#231;ar, confira: o n&#250;mero est&#225; no app <strong>WhatsApp Business</strong>, atualizado e em uso h&#225; pelo menos 7 dias; o celular est&#225; na sua m&#227;o; voc&#234; tem o Facebook do dono do estabelecimento.</p>
+        <p style="margin-top:8px">Vai abrir uma janela da Meta. Entre com o Facebook, informe o n&#250;mero, toque em <strong>Conectar</strong> na mensagem que chega no app e leia o QR code da tela com o celular. No final, adicione a forma de pagamento.</p>
+        <p style="margin-top:8px"><strong>Se a janela pedir um c&#243;digo por SMS, feche e fale com a gente.</strong> Esse caminho pode tirar o n&#250;mero do app do celular.</p></div>
       </div>
       <button type="button" id="wa-conectar">Conectar WhatsApp</button>
       <p class="sub" id="wa-msg" role="status" aria-live="polite"></p>
@@ -497,7 +499,7 @@ $("wa-conectar").addEventListener("click", () => {
   FB.login(r => {
     if (r && r.authResponse && r.authResponse.code) { waCode = r.authResponse.code; enviarWhatsApp(); }
     else if (!waSessao) { waMsg("A janela foi fechada antes de terminar.", "erro"); $("wa-conectar").disabled = false; }
-  }, { config_id: META_CONFIG, response_type: "code", override_default_response_type: true, extras: { setup: {}, sessionInfoVersion: "3", version: "v4" } });
+  }, { config_id: META_CONFIG, response_type: "code", override_default_response_type: true, extras: { setup: {}, featureType: "whatsapp_business_app_onboarding", sessionInfoVersion: "3", version: "v4" } });
 });
 
 carregar();
