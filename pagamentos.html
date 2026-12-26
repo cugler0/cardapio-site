@@ -64,6 +64,11 @@ footer.legal{margin-top:18px;text-align:center;font-size:.8rem;color:var(--muted
 [data-tema="claro"] p a.zap{color:#15803d}
 button.tema-btn{background:transparent!important;border:1px solid var(--line)!important;color:var(--muted)!important;padding:6px 12px!important;border-radius:999px!important;font-size:.8rem!important;font-weight:600;margin:10px auto 0;display:inline-block;cursor:pointer}
 :root[data-tema="claro"]{--h1:var(--accent);--h1s:none;--h2c:var(--accent);--lnk:#0369a1}
+.ajuda{margin:0 0 16px}
+.ajuda summary{cursor:pointer;color:var(--accent);font-size:.92rem;font-weight:600;width:fit-content;padding:8px 0}
+.ajuda summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ajuda ul{margin:4px 0 0;padding:12px 16px 12px 32px;background:var(--surface);border:1px solid var(--line);border-radius:10px;max-width:75ch}
+.ajuda li{margin:6px 0;font-size:.92rem;line-height:1.5;color:var(--ink)}
 </style>
 </head>
 <body>
@@ -81,6 +86,7 @@ button.tema-btn{background:transparent!important;border:1px solid var(--line)!im
       <div><h1 id="a-nome"></h1><p class="sub">Pagamento autom&#225;tico por Pix</p></div>
       <div class="acoes"><a class="voltar" href="app.html">&larr; Menu</a><button class="sec" id="a-sair">Sair</button></div>
     </div>
+    <details class="ajuda"><summary>Como funciona o Pagamento autom&#225;tico</summary><ul><li>Sem conectar: o cliente paga na sua chave Pix, e voc&#234; confere no banco e confirma o pedido.</li><li>Conectado: o Pix &#233; gerado na sua conta do Mercado Pago e o pedido fica pago sozinho.</li><li>O dinheiro cai direto na sua conta. N&#227;o passa pelo LaMenu.</li><li>O Mercado Pago pode cobrar a taxa dele por recebimento. Consulte na sua conta.</li></ul></details>
 
     <div class="aviso" id="aviso-plano" hidden>O seu plano atual n&#227;o inclui pagamento autom&#225;tico. Para liberar,
       <a id="zap-plano" target="_blank" rel="noopener" href="#">fale com a gente no WhatsApp</a>.</div>

@@ -171,6 +171,11 @@ a.voltar:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 [data-tema="claro"] p a.zap{color:#15803d}
 button.tema-btn{background:transparent!important;border:1px solid var(--line)!important;color:var(--muted)!important;padding:6px 12px!important;border-radius:999px!important;font-size:.8rem!important;font-weight:600;margin:10px auto 0;display:inline-block;cursor:pointer}
 :root[data-tema="claro"]{--h1:var(--accent);--h1s:none;--h2c:var(--accent);--lnk:#0369a1}
+.ajuda{margin:0 0 16px}
+.ajuda summary{cursor:pointer;color:var(--accent);font-size:.92rem;font-weight:600;width:fit-content;padding:8px 0}
+.ajuda summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ajuda ul{margin:4px 0 0;padding:12px 16px 12px 32px;background:var(--surface);border:1px solid var(--line);border-radius:10px;max-width:75ch}
+.ajuda li{margin:6px 0;font-size:.92rem;line-height:1.5;color:var(--ink)}
 </style>
 </head>
 <body>
@@ -202,6 +207,7 @@ button.tema-btn{background:transparent!important;border:1px solid var(--line)!im
         <button class="sec" id="a-sair">Sair</button>
       </div>
     </div>
+    <details class="ajuda"><summary>Como funcionam os Pedidos</summary><ul><li>O pedido chega sozinho, com som, da mesa, do delivery ou do WhatsApp. Deixe esta tela aberta.</li><li>Toque no bot&#227;o do pedido para ele andar: novo, preparando e entregue. Se errar, d&#225; para voltar.</li><li><strong>Lan&#231;ar pedido:</strong> para quando o gar&#231;om anota pelo cliente.</li><li><strong>Fechar mesa:</strong> junta tudo que a mesa pediu e pergunta como foi pago.</li><li><strong>Pix direto na sua chave:</strong> confira no banco e confirme no pedido. Com o Mercado Pago conectado, confirma sozinho.</li><li><strong>Setor e Impressora:</strong> valem s&#243; para este aparelho. A cozinha pode ver s&#243; a comida e o bar s&#243; as bebidas.</li></ul></details>
     <div id="imp-painel" class="card imp" hidden style="margin-bottom:14px">
       <strong>Impress&#227;o de pedidos</strong>
       <p class="sub">Estas op&#231;&#245;es valem s&#243; para este computador ou tablet.</p>

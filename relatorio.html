@@ -76,6 +76,11 @@ footer.legal{margin-top:18px;text-align:center;font-size:.8rem;color:var(--muted
 [data-tema="claro"] p a.zap{color:#15803d}
 button.tema-btn{background:transparent!important;border:1px solid var(--line)!important;color:var(--muted)!important;padding:6px 12px!important;border-radius:999px!important;font-size:.8rem!important;font-weight:600;margin:10px auto 0;display:inline-block;cursor:pointer}
 :root[data-tema="claro"]{--h1:var(--accent);--h1s:none;--h2c:var(--accent);--lnk:#0369a1}
+.ajuda{margin:0 0 16px}
+.ajuda summary{cursor:pointer;color:var(--accent);font-size:.92rem;font-weight:600;width:fit-content;padding:8px 0}
+.ajuda summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ajuda ul{margin:4px 0 0;padding:12px 16px 12px 32px;background:var(--surface);border:1px solid var(--line);border-radius:10px;max-width:75ch}
+.ajuda li{margin:6px 0;font-size:.92rem;line-height:1.5;color:var(--ink)}
 </style>
 </head>
 <body>
@@ -93,6 +98,7 @@ button.tema-btn{background:transparent!important;border:1px solid var(--line)!im
       <div><h1 id="a-nome">Relat&#243;rio</h1><p class="sub" id="a-periodo"></p></div>
       <div class="acoes"><a class="voltar" href="app.html">&larr; Menu</a><button class="sec" id="a-sair">Sair</button></div>
     </div>
+    <details class="ajuda"><summary>Como funciona o Relat&#243;rio</summary><ul><li>Soma os pedidos do per&#237;odo escolhido, inclusive os que ainda n&#227;o foram entregues.</li><li><strong>Ticket m&#233;dio:</strong> &#233; quanto cada pedido vale, em m&#233;dia.</li><li><strong>Pedidos por hor&#225;rio:</strong> ajuda a decidir a hora de ter mais gente trabalhando.</li><li>&#201; o que foi vendido, n&#227;o o lucro. Para conferir o dinheiro recebido, use o Caixa.</li></ul></details>
     <div class="periodos" role="group" aria-label="Per&#237;odo">
       <button data-p="hoje">Hoje</button>
       <button data-p="ontem">Ontem</button>
