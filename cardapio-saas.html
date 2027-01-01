@@ -226,6 +226,7 @@ footer.legal{margin-top:18px;text-align:center;font-size:.8rem;color:var(--muted
     </label>
     <div id="bloco-troco" hidden><label>Troco para quanto? (opcional)<input id="p-troco" inputmode="decimal" maxlength="10" placeholder="Ex.: 100"></label></div>
   </div>
+  <div id="bloco-cpf" hidden><label>CPF na nota (opcional)<input id="p-cpf" inputmode="numeric" maxlength="14" autocomplete="off" placeholder="000.000.000-00"></label></div>
   <label><span id="rot-nome">Seu nome (para separar a sua conta)</span><input id="p-nome" maxlength="40" autocomplete="given-name" placeholder="Ex.: Jo&#227;o"></label>
   <label>Observa&#231;&#245;es (opcional)<textarea id="p-obs" maxlength="200" rows="3" placeholder="Ex.: 4 copos, sem gelo"></textarea></label>
   <label class="lembrar" id="bloco-lembrar" hidden><input id="p-lembrar" type="checkbox"> <span>Lembrar meus dados neste aparelho para o pr&#243;ximo pedido</span></label>
@@ -621,6 +622,7 @@ async function carregar(){
       MODO = "delivery";
       document.body.classList.remove("sem-mesa");
       $("sub").textContent = "Pe\u00e7a pelo celular: entrega ou retirada.";
+      verSePedeCpf();
     }
     try{ cabecalho(resposta); }catch(e){}
 
@@ -1084,6 +1086,7 @@ $("p-enviar").addEventListener("click", async () => {
     if (!pag){ msg.textContent = "Escolha como vai pagar."; return; }
     const troco = pag === "dinheiro" ? Number(limpa($("p-troco").value).replace(",", ".")) : 0;
     if (CUPONS_ON && codigoCupom() && !CUPOM){ msg.textContent = "Toque em Aplicar para usar o cupom, ou apague o c\u00f3digo."; $("p-cupom").focus(); return; }
+    if (cpfDaNota() && !cpfOk(cpfDaNota())){ msg.textContent = "Confira o CPF da nota, ou deixe em branco."; $("p-cpf").focus(); return; }
     corpo = {r: REST, tipo, nome, telefone: tel, endereco, bairro, pagamento: pag, observacoes: limpa($("p-obs").value), itens};
     if (CUPOM) corpo.cupom = CUPOM.codigo;
     if (tipo === "entrega" && freteKm()){ corpo.lat = CLIENTE.lat; corpo.lng = CLIENTE.lng; }
@@ -1131,7 +1134,7 @@ $("p-enviar").addEventListener("click", async () => {
     if(!r.ok) throw new Error("HTTP " + r.status);
     let resp = null; try{ resp = await r.json(); }catch(err){}
     msg.textContent = delivery ? "Pedido enviado! O estabelecimento vai confirmar em instantes." : "Pedido enviado! J\u00e1 avisamos o atendimento.";
-    if (delivery) mostrarFim(resp);
+    if (delivery){ mostrarFim(resp); guardarCpf(resp); }
     carrinho.clear();
     $("p-obs").value = "";
     CUPOM = null; CUPOM_FALHA = null; $("p-cupom").value = ""; msgCupom("");
@@ -1152,6 +1155,29 @@ $("p-enviar").addEventListener("click", async () => {
     btn.disabled = false;
   }
 });
+
+// ===== CPF na nota (so aparece se o estabelecimento emite nota) =====
+// Vai separado do pedido: se isto falhar, o pedido ja foi e nao muda nada.
+const URL_CPF = URL_BASE + "lamenu-nota-cpf";
+function cpfDaNota(){ return $("bloco-cpf").hidden ? "" : $("p-cpf").value.replace(/\D/g, ""); }
+function cpfOk(c){
+  if (!/^\d{11}$/.test(c) || /^(\d)\1{10}$/.test(c)) return false;
+  for (const n of [9, 10]){ let s = 0; for (let i = 0; i < n; i++) s += Number(c[i]) * (n + 1 - i); if ((s * 10) % 11 % 10 !== Number(c[n])) return false; }
+  return true;
+}
+async function verSePedeCpf(){
+  try{
+    const r = await fetch(URL_CPF, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({r: REST, acao: "tem"})});
+    const d = await r.json(); $("bloco-cpf").hidden = !(r.ok && d && d.tem === true);
+  }catch(e){}
+}
+function guardarCpf(resp){
+  try{
+    const cpf = cpfDaNota(), token = resp && resp.token; if (!cpf || !token) return;
+    fetch(URL_CPF, {method: "POST", keepalive: true, headers: {"Content-Type": "application/json"}, body: JSON.stringify({r: REST, acao: "guardar", token, cpf})}).catch(() => {});
+    $("p-cpf").value = "";
+  }catch(e){}
+}
 
 // ===== Janela para o cliente conferir o endereco antes de enviar =====
 function confirmarEndereco(endereco, bairro){

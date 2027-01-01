@@ -116,6 +116,7 @@ button.tema-btn{background:transparent!important;border:1px solid var(--line)!im
     <div class="grid" style="margin-top:12px">
       <a class="tile" id="t-perfil" href="perfil.html"><strong>Dados do bar</strong><span>Endere&#231;o, WhatsApp, Instagram, avalia&#231;&#227;o no Google e hor&#225;rio de funcionamento.</span></a>
       <a class="tile" id="t-delivery" href="delivery.html"><strong>Delivery</strong><span>Bairros, taxas, Pix e o link para pedidos de entrega.</span></a>
+      <a class="tile" id="t-nota" href="nota.html"><strong>Nota fiscal</strong><span>Cupom fiscal das mesas, retiradas e entregas.</span></a>
       <a class="tile" id="t-pagamentos" href="pagamentos.html"><strong>Pagamento autom&#225;tico</strong><span>Conecte o Mercado Pago e o Pix &#233; confirmado sozinho.</span></a>
       <a class="tile" id="t-plano" href="plano.html"><strong>Meu plano</strong><span>Veja o seu plano e libere mais recursos.</span></a>
     </div>
@@ -229,7 +230,7 @@ aplicarLimite();
     if (d && d.nivel === 0){
       av.hidden = false;
       $("aviso-txt").textContent = (d.teste_ate ? "O seu teste gr\u00e1tis terminou. " : "A sua assinatura terminou. ") + "Assine um plano para voltar a usar o painel e colocar o card\u00e1pio no ar. Os seus itens continuam guardados.";
-      for (const id of ["t-pedidos", "t-painel", "t-delivery", "t-pagamentos", "t-perfil", "t-cardapio", "t-relatorio", "t-caixa", "t-estoque", "t-qr"]){ const e = $(id); if (e) e.hidden = true; }
+      for (const id of ["t-pedidos", "t-painel", "t-delivery", "t-pagamentos", "t-perfil", "t-cardapio", "t-relatorio", "t-caixa", "t-estoque", "t-qr", "t-nota"]){ const e = $(id); if (e) e.hidden = true; }
       const hl = $("h-links"); hl.hidden = true; if (hl.nextElementSibling) hl.nextElementSibling.hidden = true;
       $("h-cardapio").hidden = true;
       document.querySelectorAll("main > h2").forEach(x => { if (x.textContent.trim() === "Dia a dia") x.hidden = true; });
